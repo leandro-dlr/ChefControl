@@ -1,4 +1,5 @@
-﻿import { useRef, useState } from 'react';
+import BoxIcon from '../components/ui/BoxIcon';
+import { useRef, useState } from 'react';
 import { formatCurrency, formatDate } from '../utils/helpers';
 import { emptyOrderDraft, getOrderTotals, restoreOrderDraft, NEW_ORDER_DRAFT_KEY } from '../utils/newOrder';
 import './NovoPedido.css';
@@ -111,7 +112,7 @@ export default function NovoPedido({ produtos, insumos, pedidos, onSave, onCance
       </section>}
       {error && <p role="alert" className="order-outline rounded-2xl p-4 bg-red-50 text-red-800 font-bold text-sm">{error}</p>}
       <footer className="order-actions flex flex-wrap items-center justify-between gap-4">
-        <div className="text-sm"><p className="order-heading font-bold">📦 {draft.cliente.trim() || 'Selecione o cliente'} • {totals.count} itens selecionados</p><p className="text-xs text-gray-600 mt-1">{draft.entrega ? `Retirada: ${formatDate(draft.entrega.slice(0, 10))} às ${draft.entrega.slice(11, 16)}` : 'Defina a data e o horário da retirada'}</p></div>
+        <div className="text-sm"><p className="order-heading font-bold"><BoxIcon size={22} /> {draft.cliente.trim() || 'Selecione o cliente'} • {totals.count} itens selecionados</p><p className="text-xs text-gray-600 mt-1">{draft.entrega ? `Retirada: ${formatDate(draft.entrega.slice(0, 10))} às ${draft.entrega.slice(11, 16)}` : 'Defina a data e o horário da retirada'}</p></div>
         <div className="flex flex-wrap gap-3"><button type="button" onClick={saveDraft} className="order-button bg-[#FFFDF5] px-4 py-3 text-sm">Salvar como Rascunho 📝</button><button type="submit" className="order-button bg-[#FF5E1E] hover:bg-[#E0480C] text-white px-5 py-3 font-bold">Finalizar Pedido ✨ <span className="inline-block text-xs bg-white/20 rounded-lg px-2 py-0.5">{formatCurrency(totals.total)}</span></button></div>
       </footer>
     </form>

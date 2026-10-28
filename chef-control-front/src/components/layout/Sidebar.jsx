@@ -1,4 +1,4 @@
-﻿import { LayoutDashboard, ClipboardList, Cake, Wheat } from 'lucide-react';
+import { LayoutDashboard, ClipboardList, Cake, Wheat } from 'lucide-react';
 import Logo from './Logo';
 const navItems = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
@@ -23,10 +23,10 @@ export default function Sidebar({ currentView, setCurrentView, pendingOrders, lo
           );
         })}
       </nav>
-      <div className="p-3 bg-[#F7F2E7] border-[2.5px] border-ink rounded-2xl flex items-center gap-3">
+      <button type="button" aria-label="Abrir perfil e configurações" onClick={() => setCurrentView('perfil')} className="text-left p-3 hover:bg-banana bg-[#F7F2E7] border-[2.5px] border-ink rounded-2xl flex items-center gap-3">
         <div className="w-10 h-10 shrink-0 rounded-xl bg-[#2BA0B5] border-2 border-ink flex items-center justify-center text-white text-xs font-black">LM</div>
         <div><p className="text-xs font-bold">Luis Miguel</p><p className="text-[10px] font-bold uppercase text-ink/60 mt-1">Administrador</p></div>
-      </div>
+      </button>
     </aside>
   );
 }

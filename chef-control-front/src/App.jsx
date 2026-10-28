@@ -1,3 +1,4 @@
+import BoxIcon from './components/ui/BoxIcon';
 import React, { useState } from 'react';
 
 // Importando Componentes Visuais
@@ -8,6 +9,8 @@ import Toast from './components/ui/Toast';
 
 // Importando Páginas
 import Dashboard from './pages/Dashboard';
+import Auth from './pages/Auth';
+import Perfil from './pages/Perfil';
 import Pedidos from './pages/Pedidos';
 import Produtos from './pages/Produtos';
 import Insumos from './pages/Insumos';
@@ -23,6 +26,7 @@ import { formatCurrency } from './utils/helpers';
 import { initialInsumos, initialProdutos, initialPedidos } from './utils/mockData';
 
 export default function App() {
+  const [entered, setEntered] = useState(false);
   const [currentView, setCurrentView] = useState('dashboard');
   const [catalog, setCatalog] = useState(() => loadCatalog({ insumos: initialInsumos, produtos: initialProdutos }));
   const insumos = catalog.insumos;
@@ -79,15 +83,18 @@ export default function App() {
     triggerToast(dialog?.id ? 'Receita atualizada!' : 'Receita adicionada à vitrine!');
   };
 
+  if (!entered) return <Auth onEnter={() => setEntered(true)} />;
+
   return (
     <div className="app-background flex h-dvh overflow-hidden font-sans text-ink">
       
       <Sidebar currentView={navView} setCurrentView={setCurrentView} pendingOrders={pedidos.filter(p => p.status === 'pendente' || p.status === 'producao').length} lowStockItems={insumos.filter(i => i.quantidade <= i.alertaBaixo).length} />
 
       <main className="flex-1 min-w-0 flex flex-col h-full overflow-hidden relative">
-        <Topbar setCurrentView={setCurrentView} currentView={currentView} onNewOrder={openNewOrder} lowStockItems={insumos.filter(i => i.quantidade <= i.alertaBaixo).length} />
+        <Topbar onLogout={() => { setEntered(false); setCurrentView('dashboard'); setDialog(null); }} setCurrentView={setCurrentView} currentView={currentView} onNewOrder={openNewOrder} lowStockItems={insumos.filter(i => i.quantidade <= i.alertaBaixo).length} />
 
         <div className="flex-1 min-h-0 overflow-y-auto p-4 md:p-8">
+          {currentView === 'perfil' && <Perfil showToast={triggerToast} />}
           {currentView === 'dashboard' && <Dashboard pedidos={pedidos} insumos={insumos} setCurrentView={setCurrentView} />}
           {currentView === 'pedidos' && <Pedidos pedidos={pedidos} changeStatus={handleChangeStatus} onNewOrder={openNewOrder} />}
           {currentView === 'novo-pedido' && <NovoPedido produtos={produtos} insumos={insumos} pedidos={pedidos} onSave={handleCreateOrder} onCancel={() => setCurrentView('pedidos')} showToast={triggerToast} />}
@@ -99,7 +106,7 @@ export default function App() {
       </main>
 
       <Toast toast={toast} setToast={setToast} />
-      {dialog && <FormDialog title={dialog.type === 'entrada' ? '📦 Registrar Entrada' : dialog.type === 'ficha' ? '📋 Ficha Técnica' : dialog.id ? '✏️ Editar Receita' : '🧁 Adicionar Receita'} onClose={closeDialog}>
+      {dialog && <FormDialog title={dialog.type === 'entrada' ? <><BoxIcon size={26} /> Registrar Entrada</> : dialog.type === 'ficha' ? '📋 Ficha Técnica' : dialog.id ? '✏️ Editar Receita' : '🧁 Adicionar Receita'} onClose={closeDialog}>
         {dialog.type === 'entrada' && <EntradaForm insumos={insumos} selectedId={dialog.id} onSave={handleStockEntry} onCancel={closeDialog} />}
         {dialog.type === 'receita' && <ReceitaForm produto={selectedRecipe} insumos={insumos} onSave={handleSaveRecipe} onCancel={closeDialog} />}
         {dialog.type === 'ficha' && selectedRecipe && <div className="space-y-4">

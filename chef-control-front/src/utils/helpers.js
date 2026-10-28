@@ -1,4 +1,5 @@
-import { CircleDot, Flame, PackageSearch, CheckCircle2 } from 'lucide-react';
+import BoxIcon from '../components/ui/BoxIcon';
+import { CircleDot, Flame, CheckCircle2 } from 'lucide-react';
 
 export const formatCurrency = (value) => {
   return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
@@ -13,7 +14,7 @@ export const getStatusConfig = (status) => {
   const config = {
     'pendente': { bg: 'bg-banana', text: 'text-ink', label: 'Pendente', icon: CircleDot },
     'producao': { bg: 'bg-[#4EA8DE]', text: 'text-ink', label: 'Em Produção', icon: Flame },
-    'pronto': { bg: 'bg-mint', text: 'text-ink', label: 'Pronto', icon: PackageSearch },
+    'pronto': { bg: 'bg-mint', text: 'text-ink', label: 'Pronto', icon: BoxIcon },
     'entregue': { bg: 'bg-[#B39DDB]', text: 'text-ink', label: 'Entregue', icon: CheckCircle2 }
   };
   return config[status];

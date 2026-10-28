@@ -1,9 +1,10 @@
-﻿import { LayoutDashboard, ClipboardList, Cake, Wheat } from 'lucide-react';
+import { LayoutDashboard, ClipboardList, Cake, Wheat, User } from 'lucide-react';
 const navItems = [
   { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
   { id: 'pedidos', label: 'Pedidos', icon: ClipboardList },
   { id: 'produtos', label: 'Produtos', icon: Cake },
-  { id: 'insumos', label: 'Insumos', icon: Wheat }
+  { id: 'insumos', label: 'Insumos', icon: Wheat },
+  { id: 'perfil', label: 'Perfil', icon: User }
 ];
 export default function MobileNav({ currentView, setCurrentView }) {
   return (

@@ -46,3 +46,12 @@ select { border: 2.5px solid #281912; border-radius: 12px; font-family: var(--fo
 ::-webkit-scrollbar-track { background: #FAF6EF; }
 ::-webkit-scrollbar-thumb { background: #FFB800; border: 2px solid #281912; border-radius: 20px; }
 @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+input[type="date"]::-webkit-calendar-picker-indicator,
+input[type="datetime-local"]::-webkit-calendar-picker-indicator {
+  background: url('./assets/icons/Ícone de Calendário Retrô Brilhante.png') center / contain no-repeat;
+  width: 24px;
+  height: 24px;
+  cursor: pointer;
+  opacity: 1;
+}

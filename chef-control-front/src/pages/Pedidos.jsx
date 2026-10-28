@@ -1,4 +1,5 @@
-﻿import { useState } from 'react';
+import CalendarIcon from '../components/ui/CalendarIcon';
+import { useState } from 'react';
 import { Plus, Search } from 'lucide-react';
 import { formatDate, getStatusConfig, getInitials } from '../utils/helpers';
 const filters = [ ['todos', 'Todos'], ['pendente', 'Pendentes'], ['producao', 'Em Produção'], ['pronto', 'Prontos'], ['entregue', 'Entregues'] ];
@@ -36,7 +37,7 @@ export default function Pedidos({ pedidos, changeStatus, onNewOrder }) {
                   <td className="p-4 font-black">#{p.id}</td>
                   <td className="p-4"><div className="flex items-center gap-2"><span className={`w-8 h-8 border-[2.5px] border-ink rounded-full flex items-center justify-center text-xs font-black ${['bg-[#FFE58F]', 'bg-[#B5F5EC]', 'bg-[#D9F7BE]', 'bg-[#EFDBFF]'][index % 4]}`}>{getInitials(p.cliente)}</span>{p.cliente}</div></td>
                   <td className="p-4 text-ink/70 truncate max-w-xs" title={p.itens}>{p.itens}</td>
-                  <td className="p-4"><span className="inline-block border-[2.5px] border-ink rounded-lg bg-white px-2.5 py-1 text-xs">📅 {formatDate(p.dataEntrega)}</span></td>
+                  <td className="p-4"><span className="inline-block border-[2.5px] border-ink rounded-lg bg-white px-2.5 py-1 text-xs"><CalendarIcon /> {formatDate(p.dataEntrega)}</span></td>
                   <td className="p-4"><span className={`pop-badge inline-flex items-center gap-1.5 px-3 py-1 text-xs ${config.bg} ${config.text}`}><StatusIcon size={12} />{config.label}</span></td>
                   <td className="p-4"><select aria-label={`Status do pedido #${p.id} de ${p.cliente}`} value={p.status} onChange={e => changeStatus(p.id, e.target.value)} className="px-3 py-1.5 bg-white text-xs font-bold"><option value="pendente">Pendente</option><option value="producao">Em Produção</option><option value="pronto">Pronto</option><option value="entregue">Entregue</option></select></td>
                 </tr>;

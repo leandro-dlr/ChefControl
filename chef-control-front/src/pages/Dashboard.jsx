@@ -1,4 +1,5 @@
-﻿import { MoreHorizontal } from 'lucide-react';
+import CalendarIcon from '../components/ui/CalendarIcon';
+import { MoreHorizontal } from 'lucide-react';
 import pedidosIcon from '../assets/icons/cookie.png';
 import sacoIcon from '../assets/icons/saco.png';
 import caixaIcon from '../assets/icons/caixa.png';
@@ -50,7 +51,7 @@ export default function Dashboard({ pedidos, insumos, setCurrentView }) {
                 return (
                   <tr key={p.id}>
                     <td className="p-4"><div className="flex items-center gap-3"><span className={`w-9 h-9 shrink-0 rounded-full border-[2.5px] border-ink flex items-center justify-center text-xs font-bold ${avatarColors[index]}`}>{getInitials(p.cliente)}</span><div><p className="font-bold">{p.cliente}</p><p className="text-xs text-ink/60 mt-1">🎂 {p.itens}</p></div></div></td>
-                    <td className="p-4 whitespace-nowrap"><span className="border-[2.5px] border-ink rounded-lg inline-block px-2.5 py-1 text-xs bg-white">📅 {formatDate(p.dataEntrega)}</span></td>
+                    <td className="p-4 whitespace-nowrap"><span className="border-[2.5px] border-ink rounded-lg inline-block px-2.5 py-1 text-xs bg-white"><CalendarIcon /> {formatDate(p.dataEntrega)}</span></td>
                     <td className="p-4"><span className={`pop-badge inline-flex items-center gap-1.5 px-3 py-1 text-xs whitespace-nowrap ${config.bg} ${config.text}`}><StatusIcon size={12} />{config.label}</span></td>
                     <td className="p-4 font-black whitespace-nowrap">{formatCurrency(p.total)}</td>
                     <td className="p-4 text-center"><button aria-label={`Ver pedidos de ${p.cliente}`} onClick={() => setCurrentView('pedidos')} className="border-[2.5px] border-ink bg-white hover:bg-banana rounded-lg px-2 py-1"><MoreHorizontal size={18} /></button></td>
