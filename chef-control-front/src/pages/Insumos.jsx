@@ -1,0 +1,45 @@
+﻿import { Boxes, AlertTriangle, Check } from 'lucide-react';
+import { formatCurrency } from '../utils/helpers';
+const ingredientIcon = name => /leite/i.test(name) ? '🥛' : /chocolate/i.test(name) ? '🍫' : /coco/i.test(name) ? '🥥' : /manteiga/i.test(name) ? '🧈' : '📦';
+export default function Insumos({ insumos, entradas = [], onEntry }) {
+  const lowStock = insumos.filter(i => i.quantidade <= i.alertaBaixo);
+  const stockValue = insumos.reduce((sum, i) => sum + i.quantidade * i.custo, 0);
+  return (
+    <div className="max-w-6xl mx-auto space-y-6 pb-3">
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-4">
+        <div><h2 className="page-title">Controle de Estoque</h2><p className="text-ink/70 text-sm mt-1">Gerencie seus ingredientes e receba alertas de baixa.</p></div>
+        <button onClick={() => onEntry()} className="pop-button self-start bg-banana hover:bg-surface px-5 py-2.5 rounded-xl text-xs font-extrabold flex items-center gap-2"><Boxes size={16} />Registrar Entrada</button>
+      </div>
+      <section aria-label="Resumo do estoque" className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+        <div className="pop-panel p-5"><div className="flex justify-between gap-2"><span className="metric-tab bg-pop-orange/20 text-[#B33E2A]">⚠️ Atenção ao Estoque</span><span>🚨</span></div><div className="mt-3 flex items-baseline gap-2"><span className="font-display text-3xl font-black text-pop-orange">{lowStock.length}</span><span className="text-xs font-bold">{lowStock.length === 1 ? 'Item no nível de alerta' : 'Itens no nível de alerta'}</span></div><p className="metric-footer">{lowStock.length ? `Reabastecer: ${lowStock.map(i => i.nome).join(', ')}` : 'Todos os ingredientes em dia.'}</p></div>
+        <div className="pop-panel p-5"><div className="flex justify-between gap-2"><span className="metric-tab bg-gray-100">Valor em Despensa</span><span>💰</span></div><p className="mt-3 font-display text-3xl font-black">{formatCurrency(stockValue)}</p><p className="metric-footer">Quantidade atual × custo unitário</p></div>
+        <div className="pop-panel p-5"><div className="flex justify-between gap-2"><span className="metric-tab bg-[#E0F2FE] text-[#075985]">Logística de Compras</span><span>🚚</span></div><h4 className="mt-3 text-sm font-extrabold">Nenhuma entrega cadastrada</h4><p className="text-xs text-ink/60 mt-2">Compras e entregas de fornecedores</p><p className="metric-footer">{insumos.length} ingredientes e materiais no estoque</p></div>
+      </section>
+      <div className="pop-panel overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-sm font-semibold">
+            <thead><tr><th scope="col" className="p-4">Ingrediente / Material</th>{['Qtd Atual', 'Alerta Mínimo', 'Custo Unitário', 'Status', 'Ações'].map(label => <th scope="col" key={label} className="p-4 text-center">{label}</th>)}</tr></thead>
+            <tbody>
+              {insumos.map(insumo => {
+                const isLow = insumo.quantidade <= insumo.alertaBaixo;
+                return <tr key={insumo.id} className={isLow ? 'bg-[#FFF5F5]' : ''}>
+                  <td className="p-4"><div className="flex items-center gap-3"><span className="text-2xl">{ingredientIcon(insumo.nome)}</span><p className={`font-bold ${isLow ? 'text-[#B33E2A]' : ''}`}>{insumo.nome}</p></div></td>
+                  <td className={`p-4 text-center font-black ${isLow ? 'text-[#B33E2A]' : ''}`}>{insumo.quantidade.toLocaleString('pt-BR')}</td>
+                  <td className="p-4 text-center text-xs whitespace-nowrap">Avisar em {insumo.alertaBaixo}</td>
+                  <td className="p-4 text-center whitespace-nowrap">{formatCurrency(insumo.custo)}</td>
+                  <td className="p-4 text-center"><span className={`pop-badge inline-flex items-center gap-1.5 px-2.5 py-1 text-xs ${isLow ? 'bg-pop-orange text-white' : 'bg-[#48BB78]/20 text-[#1E7E34]'}`}>{isLow ? <AlertTriangle size={12} /> : <Check size={12} />}{isLow ? 'Baixo' : 'Ok'}</span></td>
+                  <td className="p-4 text-center"><button aria-label={`Registrar entrada de ${insumo.nome}`} onClick={() => onEntry(insumo.id)} className={`px-3 py-1 border-[2.5px] border-ink rounded-lg text-xs font-bold whitespace-nowrap ${isLow ? 'bg-pop-orange text-white shadow-pop-sm' : 'bg-white hover:bg-surface'}`}>+ Entrada</button></td>
+                </tr>;
+              })}
+              {insumos.length === 0 && <tr><td colSpan={6} className="p-8 text-center">Nenhum ingrediente cadastrado.</td></tr>}
+            </tbody>
+          </table>
+        </div>
+      </div>
+      {entradas.length > 0 && <section className="pop-panel overflow-hidden">
+        <h3 className="p-4 bg-surface border-b-[2.5px] border-ink text-lg font-bold">📦 Últimas Entradas</h3>
+        <div className="overflow-x-auto"><table className="w-full text-left text-sm"><thead><tr><th scope="col" className="p-4">Data</th><th scope="col" className="p-4">Insumo</th><th scope="col" className="p-4">Quantidade</th><th scope="col" className="p-4">Valor da Entrada</th></tr></thead><tbody>{entradas.slice(-5).reverse().map(entry => <tr key={entry.id}><td className="p-4 whitespace-nowrap">{new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' }).format(new Date(entry.data))}</td><td className="p-4">{entry.nome}</td><td className="p-4">{entry.quantidade.toLocaleString('pt-BR')}</td><td className="p-4 whitespace-nowrap">{formatCurrency(entry.quantidade * entry.custo)}</td></tr>)}</tbody></table></div>
+      </section>}
+    </div>
+  );
+}

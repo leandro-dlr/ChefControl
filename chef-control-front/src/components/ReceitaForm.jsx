@@ -1,0 +1,25 @@
+﻿import { useState } from 'react';
+import { formatCurrency } from '../utils/helpers';
+import { prepareRecipe, recipeCost } from '../utils/inventory';
+
+const fieldClass = 'w-full border-2 border-ink rounded-xl bg-white p-3 text-sm';
+export default function ReceitaForm({ produto, insumos, onSave, onCancel }) {
+  const [form, setForm] = useState({ nome: produto?.nome ?? '', precoVenda: produto ? String(produto.precoVenda) : '', custoCalculado: produto ? String(produto.custoCalculado) : '', modoCusto: 'insumos', ingredientes: produto?.ingredientes?.map(i => ({ ...i })) ?? [], preparo: produto?.preparo ?? '' });
+  const [error, setError] = useState('');
+  const update = (key, value) => { setForm(prev => ({ ...prev, [key]: value })); setError(''); };
+  const updateIngredient = (index, key, value) => update('ingredientes', form.ingredientes.map((item, i) => i === index ? { ...item, [key]: value } : item));
+  let cost = Number(form.custoCalculado) || 0;
+  if (form.modoCusto === 'insumos') { try { cost = recipeCost(form.ingredientes, insumos); } catch { cost = 0; } }
+  const price = Number(form.precoVenda) || 0;
+  const submit = e => { e.preventDefault(); try { onSave(prepareRecipe(form, insumos)); } catch (err) { setError(err.message); } };
+  return <form onSubmit={submit} className="space-y-5">
+    <div><label htmlFor="recipe-name" className="block font-bold text-sm mb-2">Nome da receita / produto *</label><input id="recipe-name" required maxLength={120} placeholder="Ex.: Cento de Brigadeiro Tradicional" value={form.nome} onChange={e => update('nome', e.target.value)} className={fieldClass} /></div>
+    <div className="grid sm:grid-cols-2 gap-4"><div><label htmlFor="recipe-price" className="block font-bold text-sm mb-2">Preço de venda da receita (R$) *</label><input id="recipe-price" required type="number" min="0.01" max="1000000" step="0.01" value={form.precoVenda} onChange={e => update('precoVenda', e.target.value)} className={fieldClass} /></div><div className="bg-surface border-2 border-ink rounded-xl p-3 text-xs text-ink/70">O custo é calculado pelos insumos. Ao finalizar um pedido, as quantidades da receita são descontadas do estoque.</div></div>
+    <section className="space-y-3"><p className="text-sm font-bold">Ingredientes de uma receita vendida</p><p className="text-xs text-ink/70">Informe a quantidade na unidade do estoque. Para 100 g de um insumo em Kg, use 0,1. O custo acompanha os custos atuais dos insumos.</p>{form.ingredientes.map((item, index) => <div key={index} className="border-2 border-ink rounded-xl p-3 space-y-2"><label htmlFor={`recipe-ingredient-${index}`} className="text-xs font-bold block">Insumo {index + 1}</label><select id={`recipe-ingredient-${index}`} required value={item.insumoId} onChange={e => updateIngredient(index, 'insumoId', e.target.value)} className={fieldClass}><option value="">Selecione...</option>{insumos.map(i => <option key={i.id} value={i.id}>{i.nome} — {formatCurrency(i.custo)}</option>)}</select><div className="flex items-end gap-2"><div className="flex-1"><label htmlFor={`recipe-quantity-${index}`} className="text-xs font-bold block mb-1">Quantidade usada *</label><input id={`recipe-quantity-${index}`} required type="number" min="0.000001" max="1000000" step="0.000001" value={item.quantidade} onChange={e => updateIngredient(index, 'quantidade', e.target.value)} className={fieldClass} /></div><button type="button" aria-label={`Remover ingrediente ${index + 1}`} onClick={() => update('ingredientes', form.ingredientes.filter((_, i) => i !== index))} className="border-2 border-ink rounded-xl p-3 bg-white text-sm">Remover</button></div></div>)}<button type="button" disabled={!insumos.length} onClick={() => update('ingredientes', [...form.ingredientes, { insumoId: '', quantidade: '' }])} className="pop-button rounded-xl bg-banana px-4 py-2 text-sm">+ Adicionar Insumo</button>{!insumos.length && <p className="text-sm">Cadastre um insumo em Registrar Entrada primeiro.</p>}</section>
+    <div><label htmlFor="recipe-method" className="block font-bold text-sm mb-2">Modo de preparo e observações</label><textarea id="recipe-method" rows={4} maxLength={5000} value={form.preparo} onChange={e => update('preparo', e.target.value)} placeholder="Descreva as etapas da receita..." className={fieldClass} /></div>
+    <div className="bg-surface border-2 border-ink rounded-xl p-4 flex flex-wrap gap-x-6 gap-y-2 text-sm"><p>Custo: <strong>{formatCurrency(cost)}</strong></p><p>Lucro: <strong>{formatCurrency(price - cost)}</strong></p><p>Margem: <strong>{(price > 0 ? (price - cost) / price * 100 : 0).toFixed(1).replace('.', ',')}%</strong></p></div>
+    {error && <p role="alert" className="text-red-800 bg-red-50 p-3 rounded-xl text-sm">{error}</p>}
+    <div className="flex flex-wrap justify-end gap-3"><button type="button" onClick={onCancel} className="pop-button rounded-xl bg-white px-4 py-2.5">Cancelar</button><button type="submit" className="pop-button rounded-xl bg-banana px-4 py-2.5">{produto ? 'Salvar Alterações' : 'Adicionar Receita'} 🧁</button></div>
+  </form>;
+}
+
