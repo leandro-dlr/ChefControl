@@ -1,4 +1,4 @@
-﻿import { useState } from 'react';
+﻿import { useRef, useState } from 'react';
 import { formatCurrency } from '../utils/helpers';
 import { prepareRecipe, recipeCost } from '../utils/inventory';
 
@@ -6,12 +6,13 @@ const fieldClass = 'w-full border-2 border-ink rounded-xl bg-white p-3 text-sm';
 export default function ReceitaForm({ produto, insumos, onSave, onCancel }) {
   const [form, setForm] = useState({ nome: produto?.nome ?? '', precoVenda: produto ? String(produto.precoVenda) : '', custoCalculado: produto ? String(produto.custoCalculado) : '', modoCusto: 'insumos', ingredientes: produto?.ingredientes?.map(i => ({ ...i })) ?? [], preparo: produto?.preparo ?? '' });
   const [error, setError] = useState('');
+  const submitting = useRef(false);
   const update = (key, value) => { setForm(prev => ({ ...prev, [key]: value })); setError(''); };
   const updateIngredient = (index, key, value) => update('ingredientes', form.ingredientes.map((item, i) => i === index ? { ...item, [key]: value } : item));
   let cost = Number(form.custoCalculado) || 0;
   if (form.modoCusto === 'insumos') { try { cost = recipeCost(form.ingredientes, insumos); } catch { cost = 0; } }
   const price = Number(form.precoVenda) || 0;
-  const submit = e => { e.preventDefault(); try { onSave(prepareRecipe(form, insumos)); } catch (err) { setError(err.message); } };
+  const submit = async e => { e.preventDefault(); if (submitting.current) return; submitting.current = true; try { await onSave(prepareRecipe(form, insumos)); } catch (err) { setError(err.message); } finally { submitting.current = false; } };
   return <form onSubmit={submit} className="space-y-5">
     <div><label htmlFor="recipe-name" className="block font-bold text-sm mb-2">Nome da receita / produto *</label><input id="recipe-name" required maxLength={120} placeholder="Ex.: Cento de Brigadeiro Tradicional" value={form.nome} onChange={e => update('nome', e.target.value)} className={fieldClass} /></div>
     <div className="grid sm:grid-cols-2 gap-4"><div><label htmlFor="recipe-price" className="block font-bold text-sm mb-2">Preço de venda da receita (R$) *</label><input id="recipe-price" required type="number" min="0.01" max="1000000" step="0.01" value={form.precoVenda} onChange={e => update('precoVenda', e.target.value)} className={fieldClass} /></div><div className="bg-surface border-2 border-ink rounded-xl p-3 text-xs text-ink/70">O custo é calculado pelos insumos. Ao finalizar um pedido, as quantidades da receita são descontadas do estoque.</div></div>

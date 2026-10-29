@@ -1,5 +1,5 @@
 import BoxIcon from './ui/BoxIcon';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { formatCurrency } from '../utils/helpers';
 
 const fieldClass = 'w-full border-2 border-ink rounded-xl bg-white p-3 text-sm';
@@ -7,11 +7,12 @@ export default function EntradaForm({ insumos, selectedId, onSave, onCancel }) {
   const initial = insumos.find(i => i.id === selectedId) ?? insumos[0];
   const [form, setForm] = useState({ insumoId: initial ? String(initial.id) : 'novo', quantidade: '', custo: initial ? String(initial.custo) : '', nome: '', alertaBaixo: '0' });
   const [error, setError] = useState('');
+  const submitting = useRef(false);
   const selected = insumos.find(i => i.id === Number(form.insumoId));
   const update = (key, value) => { setForm(prev => ({ ...prev, [key]: value })); setError(''); };
-  const submit = e => {
-    e.preventDefault();
-    try { onSave(form); } catch (err) { setError(err.message); }
+  const submit = async e => {
+    e.preventDefault(); if (submitting.current) return; submitting.current = true;
+    try { await onSave(form); } catch (err) { setError(err.message); } finally { submitting.current = false; }
   };
   return <form onSubmit={submit} className="space-y-5">
     <div><label htmlFor="entry-item" className="block text-sm font-bold mb-2">Ingrediente / Material</label><select id="entry-item" value={form.insumoId} onChange={e => { const item = insumos.find(i => i.id === Number(e.target.value)); setForm(prev => ({ ...prev, insumoId: e.target.value, custo: item ? String(item.custo) : '' })); setError(''); }} className={fieldClass}>{insumos.map(i => <option key={i.id} value={i.id}>{i.nome}</option>)}<option value="novo">+ Cadastrar novo insumo</option></select></div>

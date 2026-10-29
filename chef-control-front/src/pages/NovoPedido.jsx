@@ -33,7 +33,7 @@ export default function NovoPedido({ produtos, insumos, pedidos, onSave, onCance
     try { localStorage.setItem(NEW_ORDER_DRAFT_KEY, JSON.stringify(draft)); showToast('Rascunho salvo neste navegador.'); }
     catch { setError('Não foi possível salvar o rascunho neste navegador.'); }
   };
-  const submit = event => {
+  const submit = async event => {
     event.preventDefault();
     if (submitting.current) return;
     if (!draft.cliente.trim()) { setError('Informe o nome do cliente.'); clientInput.current?.focus(); return; }
@@ -41,7 +41,7 @@ export default function NovoPedido({ produtos, insumos, pedidos, onSave, onCance
     if (!draft.entrega || !Number.isFinite(new Date(draft.entrega).getTime())) { setError('Informe uma data e um horário válidos.'); return; }
     if (totals.discount > totals.subtotal + totals.fee) { setError('O desconto não pode superar o valor do pedido.'); return; }
     submitting.current = true;
-    try { onSave({
+    try { await onSave({
       cliente: draft.cliente.trim(), telefone: draft.telefone.trim(),
       dataEntrega: draft.entrega.slice(0, 10), horarioEntrega: draft.entrega.slice(11, 16),
       itens: totals.items.map(p => `${p.quantidade}x ${p.nome}`).join(', '),

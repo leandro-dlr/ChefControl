@@ -1,5 +1,5 @@
 import BoxIcon from './components/ui/BoxIcon';
-import React, { useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 // Importando Componentes Visuais
 import Sidebar from './components/layout/Sidebar';
@@ -18,21 +18,34 @@ import NovoPedido from './pages/NovoPedido';
 import FormDialog from './components/ui/FormDialog';
 import EntradaForm from './components/EntradaForm';
 import ReceitaForm from './components/ReceitaForm';
-import { applyStockEntry, recipeCost, consumeOrderStock } from './utils/inventory';
-import { loadCatalog, saveCatalog } from './utils/catalogStorage';
+import { request } from './utils/api';
 import { formatCurrency } from './utils/helpers';
-
-// Importando Mock Data
-import { initialInsumos, initialProdutos, initialPedidos } from './utils/mockData';
 
 export default function App() {
   const [entered, setEntered] = useState(false);
   const [currentView, setCurrentView] = useState('dashboard');
-  const [catalog, setCatalog] = useState(() => loadCatalog({ insumos: initialInsumos, produtos: initialProdutos }));
+  const [catalog, setCatalog] = useState({ insumos: [], produtos: [], pedidos: [], entradas: [] });
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState('');
+  const saving = useRef(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    request('/catalogo', { signal: controller.signal })
+      .then(setCatalog)
+      .catch(error => { if (error.name !== 'AbortError') setLoadError(error.message); })
+      .finally(() => { if (!controller.signal.aborted) setLoading(false); });
+    return () => controller.abort();
+  }, []);
+  const mutate = async (path, method, body) => {
+    if (saving.current) throw new Error('Aguarde a operação em andamento.');
+    saving.current = true;
+    try { const next = await request(path, { method, body }); setCatalog(next); }
+    finally { saving.current = false; }
+  };
   const insumos = catalog.insumos;
-  const produtos = catalog.produtos.map(p => p.modoCusto === 'insumos' ? { ...p, custoCalculado: recipeCost(p.ingredientes, insumos) } : p);
+  const produtos = catalog.produtos;
   const [dialog, setDialog] = useState(null);
-  const pedidos = catalog.pedidos ?? initialPedidos;
+  const pedidos = catalog.pedidos;
   const [toast, setToast] = useState({ show: false, message: '' });
 
   const triggerToast = (msg) => {
@@ -40,19 +53,13 @@ export default function App() {
     setTimeout(() => setToast({ show: false, message: '' }), 3000);
   };
 
-  const handleChangeStatus = (id, newStatus) => {
-    const next = { ...catalog, pedidos: pedidos.map(p => p.id === id ? { ...p, status: newStatus } : p) };
-    try { saveCatalog(next); } catch (error) { triggerToast(error.message); return; }
-    setCatalog(next);
-    triggerToast(`Status do pedido #${id} atualizado para ${newStatus}.`);
+  const handleChangeStatus = async (id, status) => {
+    try { await mutate('/pedidos/' + id + '/status', 'PATCH', { status }); triggerToast('Status atualizado!'); }
+    catch (error) { triggerToast(error.message); }
   };
 
-  const handleCreateOrder = (order) => {
-    const consumption = consumeOrderStock(order.produtos, produtos, insumos);
-    const created = { ...order, id: Math.max(0, ...pedidos.map(p => p.id)) + 1, insumosConsumidos: consumption.consumidos };
-    const next = { ...catalog, insumos: consumption.insumos, pedidos: [...pedidos, created] };
-    saveCatalog(next);
-    setCatalog(next);
+  const handleCreateOrder = async order => {
+    await mutate('/pedidos', 'POST', order);
     setCurrentView('pedidos');
     triggerToast('Pedido criado e baixa de insumos registrada!');
   };
@@ -62,28 +69,25 @@ export default function App() {
 
   const closeDialog = () => setDialog(null);
   const selectedRecipe = produtos.find(p => p.id === dialog?.id);
-  const handleStockEntry = (entry) => {
-    const nextInsumos = applyStockEntry(insumos, entry);
-    const item = entry.insumoId === 'novo' ? nextInsumos.at(-1) : nextInsumos.find(i => i.id === Number(entry.insumoId));
-    const movement = { id: crypto.randomUUID(), insumoId: item.id, nome: item.nome, quantidade: Number(entry.quantidade), custo: Number(entry.custo), data: new Date().toISOString() };
-    const next = { ...catalog, insumos: nextInsumos, entradas: [...(catalog.entradas ?? []), movement] };
-    saveCatalog(next);
-    setCatalog(next);
+  const handleStockEntry = async entry => {
+    await mutate('/entradas', 'POST', entry);
     closeDialog();
     triggerToast('Entrada registrada e estoque atualizado!');
   };
-  const handleSaveRecipe = (recipe) => {
-    const nextProducts = dialog?.id
-      ? catalog.produtos.map(p => p.id === dialog.id ? { ...p, ...recipe } : p)
-      : [...catalog.produtos, { ...recipe, id: Math.max(0, ...catalog.produtos.map(p => p.id)) + 1, vendasMes: 0 }];
-    const next = { ...catalog, produtos: nextProducts };
-    saveCatalog(next);
-    setCatalog(next);
+  const handleSaveRecipe = async recipe => {
+    const id = dialog?.id;
+    await mutate(id ? '/produtos/' + id : '/produtos', id ? 'PUT' : 'POST', recipe);
     closeDialog();
-    triggerToast(dialog?.id ? 'Receita atualizada!' : 'Receita adicionada à vitrine!');
+    triggerToast('Receita salva!');
   };
 
   if (!entered) return <Auth onEnter={() => setEntered(true)} />;
+
+  if (loading || loadError) return <main className="min-h-dvh flex flex-col items-center justify-center gap-4 p-8 bg-surface">
+    <p role={loadError ? 'alert' : 'status'}>{loadError || 'Carregando dados da confeitaria...'}</p>
+    {loadError && <button className="pop-button bg-banana p-3 rounded-xl" onClick={() => window.location.reload()}>Tentar novamente</button>}
+    <button onClick={() => setEntered(false)}>Voltar</button>
+  </main>;
 
   return (
     <div className="app-background flex h-dvh overflow-hidden font-sans text-ink">
