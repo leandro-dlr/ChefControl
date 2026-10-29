@@ -1,0 +1,64 @@
+from sqlalchemy import Column, Integer, String, Numeric, DateTime, Date, ForeignKey, func
+from sqlalchemy.orm import relationship, declarative_base
+
+Base = declarative_base()
+
+class Insumo(Base):
+    __tablename__ = "insumos"
+
+    id = Column(Integer, primary_key=True, index=True)
+    nome = Column(String(100), nullable=False)
+    quantidade_embalagem = Column(Numeric(10, 2), nullable=False)
+    unidade_medida = Column(String(10), nullable=False)
+    preco_compra = Column(Numeric(10, 2), nullable=False)
+    custo_unitario = Column(Numeric(10, 6), insert_default=None)
+
+    receitas = relationship("ReceitaInsumo", back_populates="insumo")
+
+
+class Produto(Base):
+    __tablename__ = "produtos"
+
+    id = Column(Integer, primary_key=True, index=True)
+    nome = Column(String(100), nullable=False)
+    preco_venda = Column(Numeric(10, 2), default=0.00)
+
+    insumos = relationship("ReceitaInsumo", back_populates="produto")
+    itens_pedido = relationship("ItemPedido", back_populates="produto")
+
+
+class ReceitaInsumo(Base):
+    __tablename__ = "receita_insumos"
+
+    id = Column(Integer, primary_key=True, index=True)
+    produto_id = Column(Integer, ForeignKey("produtos.id", ondelete="CASCADE"), nullable=False)
+    insumo_id = Column(Integer, ForeignKey("insumos.id", ondelete="CASCADE"), nullable=False)
+    quantidade_usada = Column(Numeric(10, 2), nullable=False)
+
+    produto = relationship("Produto", back_populates="insumos")
+    insumo = relationship("Insumo", back_populates="receitas")
+
+
+class Pedido(Base):
+    __tablename__ = "pedidos"
+
+    id = Column(Integer, primary_key=True, index=True)
+    cliente_nome = Column(String(100))
+    data_pedido = Column(DateTime(timezone=True), server_default=func.now())
+    data_entrega = Column(Date)
+    status = Column(String(20), default="Pendente")
+
+    itens = relationship("ItemPedido", back_populates="pedido")
+
+
+class ItemPedido(Base):
+    __tablename__ = "item_pedido"
+
+    id = Column(Integer, primary_key=True, index=True)
+    pedido_id = Column(Integer, ForeignKey("pedidos.id", ondelete="CASCADE"), nullable=False)
+    produto_id = Column(Integer, ForeignKey("produtos.id"), nullable=False)
+    quantidade = Column(Integer, nullable=False)
+    preco_unitario = Column(Numeric(10, 2), nullable=False)
+
+    pedido = relationship("Pedido", back_populates="itens")
+    produto = relationship("Produto", back_populates="itens_pedido")
