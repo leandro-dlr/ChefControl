@@ -1,0 +1,15 @@
+ChefControl para Windows
+
+O ChefControl funciona localmente, sem conta, servidor online ou banco na nuvem.
+O instalador inclui a interface, a API, o Python e o WebView2 Runtime para uso offline.
+Não é necessário instalar Node.js ou Python separadamente.
+
+Seus pedidos, receitas e estoque ficam no banco SQLite em:
+%LOCALAPPDATA%\ChefControl\chefcontrol.db
+
+O perfil e os rascunhos ficam na subpasta webview, no mesmo local.
+Feche o aplicativo antes de copiar a pasta ChefControl para fazer uma cópia de segurança.
+
+Atualizar ou desinstalar o programa preserva essa pasta de dados.
+Uma instalação nova começa vazia e não importa dados do projeto de desenvolvimento
+nem o perfil de outro navegador. Consulte desktop/README.md para transferir o banco existente.
