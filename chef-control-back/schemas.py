@@ -6,6 +6,7 @@ from pydantic import BaseModel, ConfigDict, Field
 Number = Annotated[Decimal, Field(ge=0, le=1000000000, allow_inf_nan=False)]
 Positive = Annotated[Decimal, Field(gt=0, le=1000000000, allow_inf_nan=False)]
 Name = Annotated[str, Field(min_length=1, max_length=120)]
+Unit = Literal['g', 'kg', 'ml', 'l', 'un']
 
 class Input(BaseModel):
     model_config = ConfigDict(str_strip_whitespace=True)
@@ -14,12 +15,17 @@ class StockEntry(Input):
     insumoId: int | Literal['novo']
     nome: str = Field(default='', max_length=120)
     quantidade: Positive
-    custo: Number
+    custo: Number | None = None
     alertaBaixo: Number = Decimal(0)
+    unidade: Unit | None = None
+    quantidadeEmbalagem: Positive | None = None
+    precoEmbalagem: Number | None = None
+    conversaoEstoque: Literal['medida', 'embalagens'] | None = None
 
 class Ingredient(Input):
     insumoId: int = Field(gt=0)
     quantidade: Positive
+    unidade: Unit | None = None
 
 class Recipe(Input):
     nome: Name

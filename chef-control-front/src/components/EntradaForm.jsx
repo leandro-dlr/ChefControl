@@ -1,25 +1,84 @@
 import BoxIcon from './ui/BoxIcon';
 import { useRef, useState } from 'react';
 import { formatCurrency } from '../utils/helpers';
+import { compatibleUnits, convertQuantity, formatQuantity, formatUnitCost, measurementUnits, stockEntryDetails, stockUnit } from '../utils/units';
+import { Reveal } from './ui/Motion';
 
 const fieldClass = 'w-full border-2 border-ink rounded-xl bg-white p-3 text-sm';
+const packageFields = item => ({
+  unidade: item ? stockUnit(item) : 'g',
+  quantidadeEmbalagem: item ? String(item.quantidadeEmbalagem ?? 1) : '',
+  precoEmbalagem: item ? String(item.precoEmbalagem ?? item.custo) : '',
+  conversaoEstoque: '',
+});
+
 export default function EntradaForm({ insumos, selectedId, onSave, onCancel }) {
   const initial = insumos.find(i => i.id === selectedId) ?? insumos[0];
-  const [form, setForm] = useState({ insumoId: initial ? String(initial.id) : 'novo', quantidade: '', custo: initial ? String(initial.custo) : '', nome: '', alertaBaixo: '0' });
+  const [form, setForm] = useState(() => ({ insumoId: initial ? String(initial.id) : 'novo', quantidade: '', nome: '', alertaBaixo: '0', ...packageFields(initial) }));
   const [error, setError] = useState('');
+  const [pending, setPending] = useState(false);
   const submitting = useRef(false);
   const selected = insumos.find(i => i.id === Number(form.insumoId));
+  const legacyUnitChange = selected && stockUnit(selected) === 'un' && form.unidade !== 'un';
+  const units = !selected || stockUnit(selected) === 'un' ? measurementUnits : compatibleUnits(stockUnit(selected));
   const update = (key, value) => { setForm(prev => ({ ...prev, [key]: value })); setError(''); };
-  const submit = async e => {
-    e.preventDefault(); if (submitting.current) return; submitting.current = true;
-    try { await onSave(form); } catch (err) { setError(err.message); } finally { submitting.current = false; }
+  const changeUnit = unit => {
+    const compatible = compatibleUnits(form.unidade).some(item => item.value === unit);
+    try {
+      const size = compatible && form.quantidadeEmbalagem !== '' ? String(convertQuantity(form.quantidadeEmbalagem, form.unidade, unit)) : '';
+      const alert = compatible ? String(convertQuantity(form.alertaBaixo, form.unidade, unit)) : form.alertaBaixo;
+      setForm(previous => ({ ...previous, unidade: unit, conversaoEstoque: '', quantidadeEmbalagem: size, alertaBaixo: alert }));
+      setError('');
+    } catch (error) { setError(error.message); }
   };
-  return <form onSubmit={submit} className="space-y-5">
-    <div><label htmlFor="entry-item" className="block text-sm font-bold mb-2">Ingrediente / Material</label><select id="entry-item" value={form.insumoId} onChange={e => { const item = insumos.find(i => i.id === Number(e.target.value)); setForm(prev => ({ ...prev, insumoId: e.target.value, custo: item ? String(item.custo) : '' })); setError(''); }} className={fieldClass}>{insumos.map(i => <option key={i.id} value={i.id}>{i.nome}</option>)}<option value="novo">+ Cadastrar novo insumo</option></select></div>
-    {form.insumoId === 'novo' && <div className="grid sm:grid-cols-2 gap-4"><div><label htmlFor="entry-name" className="block text-sm font-bold mb-2">Nome e unidade do insumo *</label><input id="entry-name" required maxLength={120} placeholder="Ex.: Farinha de Trigo (Kg)" value={form.nome} onChange={e => update('nome', e.target.value)} className={fieldClass} /></div><div><label htmlFor="entry-alert" className="block text-sm font-bold mb-2">Alerta mínimo *</label><input id="entry-alert" type="number" required min="0" step="0.000001" value={form.alertaBaixo} onChange={e => update('alertaBaixo', e.target.value)} className={fieldClass} /></div></div>}
-    <div className="grid sm:grid-cols-2 gap-4"><div><label htmlFor="entry-quantity" className="block text-sm font-bold mb-2">Quantidade recebida *</label><input id="entry-quantity" type="number" required min="0.000001" max="1000000" step="0.000001" value={form.quantidade} onChange={e => update('quantidade', e.target.value)} className={fieldClass} /><p className="text-xs text-ink/70 mt-2">Use a unidade indicada no nome do insumo.</p></div><div><label htmlFor="entry-cost" className="block text-sm font-bold mb-2">Custo por unidade (R$) *</label><input id="entry-cost" type="number" required min="0" max="1000000" step="0.01" value={form.custo} onChange={e => update('custo', e.target.value)} className={fieldClass} /><p className="text-xs text-ink/70 mt-2">Atualiza o custo unitário desse insumo.</p></div></div>
-    <div className="bg-surface border-2 border-ink rounded-xl p-4 text-sm space-y-1"><p>Estoque atual: <strong>{(selected?.quantidade ?? 0).toLocaleString('pt-BR')}</strong></p><p>Estoque após entrada: <strong>{((selected?.quantidade ?? 0) + (Number(form.quantidade) || 0)).toLocaleString('pt-BR')}</strong></p><p>Valor da entrada: <strong>{formatCurrency((Number(form.quantidade) || 0) * (Number(form.custo) || 0))}</strong></p></div>
-    {error && <p role="alert" className="text-red-800 bg-red-50 rounded-xl p-3 text-sm">{error}</p>}
-    <div className="flex flex-wrap justify-end gap-3"><button type="button" onClick={onCancel} className="pop-button px-4 py-2.5 rounded-xl bg-white">Cancelar</button><button type="submit" className="pop-button px-4 py-2.5 rounded-xl bg-banana">Registrar Entrada <BoxIcon size={22} /></button></div>
+  let preview = null;
+  try { preview = stockEntryDetails(form, selected); } catch { /* Wait for complete package details. */ }
+  const submit = async event => {
+    event.preventDefault();
+    if (submitting.current) return;
+    submitting.current = true; setPending(true);
+    try { await onSave(stockEntryDetails(form, selected).payload); }
+    catch (error) { setError(error.message); }
+    finally { submitting.current = false; setPending(false); }
+  };
+
+  return <form aria-busy={pending} onSubmit={submit} className="space-y-5">
+    <div><label htmlFor="entry-item" className="block text-sm font-bold mb-2">Ingrediente / Material</label><select id="entry-item" value={form.insumoId} onChange={event => {
+      const item = insumos.find(i => i.id === Number(event.target.value));
+      setForm(previous => ({ ...previous, insumoId: event.target.value, ...packageFields(item) })); setError('');
+    }} className={fieldClass}>{insumos.map(i => <option key={i.id} value={i.id}>{i.nome}</option>)}<option value="novo">+ Cadastrar novo insumo</option></select></div>
+    <Reveal as="fieldset" open={form.insumoId === 'novo'} className="grid sm:grid-cols-2 gap-4">
+      <div><label htmlFor="entry-name" className="block text-sm font-bold mb-2">Nome do insumo *</label><input id="entry-name" required maxLength={120} placeholder="Ex.: Farinha de trigo" value={form.nome} onChange={e => update('nome', e.target.value)} className={fieldClass} /></div>
+      <div><label htmlFor="entry-alert" className="block text-sm font-bold mb-2">Alerta mínimo ({form.unidade}) *</label><input id="entry-alert" type="number" required min="0" step="0.000001" value={form.alertaBaixo} onChange={e => update('alertaBaixo', e.target.value)} className={fieldClass} /></div>
+    </Reveal>
+    <section className="space-y-4 rounded-xl border-2 border-ink bg-surface p-4">
+      <div><h3 className="font-bold text-sm">Dados de cada embalagem</h3><p className="text-xs text-ink/70 mt-1">Exemplo: pacote com 100 g de farinha, comprado por R$ 10,00. Na receita, 30 g custarão R$ 3,00.</p></div>
+      <div className="grid sm:grid-cols-2 gap-4">
+        <div><label htmlFor="entry-package-size" className="block text-sm font-bold mb-2">Conteúdo por embalagem *</label><input id="entry-package-size" type="number" required min="0.000001" max="1000000000" step="0.000001" placeholder="Ex.: 100" value={form.quantidadeEmbalagem} onChange={e => update('quantidadeEmbalagem', e.target.value)} className={fieldClass} /></div>
+        <div><label htmlFor="entry-unit" className="block text-sm font-bold mb-2">Unidade de medida</label><select id="entry-unit" value={form.unidade} onChange={e => changeUnit(e.target.value)} className={fieldClass}>{units.map(unit => <option key={unit.value} value={unit.value}>{unit.label}</option>)}</select></div>
+        <div><label htmlFor="entry-price" className="block text-sm font-bold mb-2">Preço por embalagem (R$) *</label><input id="entry-price" type="number" required min="0" max="1000000" step="0.01" value={form.precoEmbalagem} onChange={e => update('precoEmbalagem', e.target.value)} className={fieldClass} /></div>
+        <div><label htmlFor="entry-quantity" className="block text-sm font-bold mb-2">Quantidade recebida (embalagens) *</label><input id="entry-quantity" type="number" required min="1" max="1000000" step="1" value={form.quantidade} onChange={e => update('quantidade', e.target.value)} className={fieldClass} /></div>
+      </div>
+    </section>
+    <Reveal as="fieldset" open={!!legacyUnitChange} className="space-y-3 rounded-xl border-2 border-ink bg-surface p-4">
+      <p className="text-sm font-bold">Defina a medida das quantidades já cadastradas</p>
+      <p className="text-xs text-ink/70">Este insumo estava em unidades. Informe se o estoque e as receitas atuais já representam {form.unidade} ou se representam embalagens inteiras.</p>
+      <label htmlFor="entry-conversion" className="block text-xs font-bold">As quantidades atuais representam</label>
+      <select id="entry-conversion" required value={form.conversaoEstoque} onChange={e => update('conversaoEstoque', e.target.value)} className={fieldClass}>
+        <option value="">Selecione para preservar a medida correta...</option>
+        <option value="medida">Já estão em {form.unidade}: manter os números</option>
+        <option value="embalagens">Embalagens: multiplicar pelo conteúdo de cada uma</option>
+      </select>
+    </Reveal>
+    <div className="bg-surface border-2 border-ink rounded-xl p-4 text-sm space-y-2">
+      <p>Estoque cadastrado: <strong>{formatQuantity(selected?.quantidade ?? 0, stockUnit(selected))}</strong></p>
+      {preview ? <>
+        <p>Estoque após entrada: <strong>{formatQuantity(preview.after, form.unidade)}</strong></p>
+        <p>Custo por {form.unidade}: <strong>{formatUnitCost(Number(form.precoEmbalagem) / Number(form.quantidadeEmbalagem))}</strong></p>
+        <p>Valor da entrada: <strong>{formatCurrency(preview.total)}</strong></p>
+      </> : <p className="text-xs text-ink/70">Preencha os dados da embalagem e a quantidade recebida para conferir o estoque e o custo.</p>}
+    </div>
+    <Reveal open={!!error} as="p" role="alert" className="text-red-800 bg-red-50 rounded-xl p-3 text-sm">{error}</Reveal>
+    <div className="flex flex-wrap justify-end gap-3"><button type="button" onClick={onCancel} className="pop-button px-4 py-2.5 rounded-xl bg-white">Cancelar</button><button type="submit" disabled={pending} className="pop-button px-4 py-2.5 rounded-xl bg-banana">{pending ? 'Registrando…' : 'Registrar Entrada'} <BoxIcon size={22} /></button></div>
   </form>;
 }

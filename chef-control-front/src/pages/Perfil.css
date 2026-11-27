@@ -1,7 +1,7 @@
 ﻿.profile-shell { display: flex; overflow: hidden; }
 .profile-menu { width: 280px; flex-shrink: 0; padding: 20px; background: #F6F0E7; display: flex; flex-direction: column; justify-content: space-between; gap: 32px; border-right: 2px solid #281912; }
 .profile-tab { display: flex; align-items: center; gap: 10px; width: 100%; padding: 12px 10px; text-align: left; border: 2px solid #281912; border-radius: 12px; background: #FFFDF9; box-shadow: 2px 2px #281912; }
-.profile-tab.active { background: #FFDC8A; box-shadow: 3px 3px #281912; }
+.profile-tab.active { box-shadow: 3px 3px #281912; }
 .profile-tab:hover { background: #FBE6B8; }
 .profile-tab strong { display: block; font-size: 12px; }
 .profile-tab small { display: block; font-size: 10px; color: #706055; margin-top: 3px; }

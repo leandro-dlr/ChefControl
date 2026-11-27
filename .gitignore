@@ -1,0 +1,10 @@
+/.build-tools/
+/build/
+/dist/
+/relatorios/
+/desktop/__pycache__/
+node_modules/
+__pycache__/
+*.py[cod]
+.venv/
+.env

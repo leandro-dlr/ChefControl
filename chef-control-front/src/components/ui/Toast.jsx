@@ -1,12 +1,12 @@
-﻿import { Check, X } from 'lucide-react';
+import { Toaster } from 'sonner';
 
-export default function Toast({ toast, setToast }) {
-  if (!toast.show) return null;
-  return (
-    <div role="status" className="fixed top-5 right-4 left-4 sm:left-auto sm:max-w-md z-50 flex items-center gap-3 p-4 text-ink bg-cream rounded-2xl border-[3px] border-ink shadow-pop-lg">
-      <div className="shrink-0 w-8 h-8 bg-mint rounded-xl border-2 border-ink flex items-center justify-center"><Check size={16} /></div>
-      <p className="text-sm font-medium">{toast.message}</p>
-      <button aria-label="Fechar mensagem" onClick={() => setToast({ show: false, message: '' })} className="shrink-0 ml-auto bg-white hover:bg-banana rounded-xl border-2 border-ink p-1.5"><X size={16} /></button>
-    </div>
-  );
+export default function Toast() {
+  return <Toaster position="top-right" closeButton duration={3000} gap={12}
+    offset={24} mobileOffset={16} visibleToasts={3}
+    containerAriaLabel="Notificações"
+    toastOptions={{ closeButtonAriaLabel: 'Fechar mensagem', style: {
+      background: 'var(--color-cream)', color: 'var(--color-ink)',
+      border: '3px solid var(--color-ink)', borderRadius: '16px',
+      boxShadow: '4px 4px 0 var(--color-ink)', fontFamily: 'var(--font-sans)',
+    } }} />;
 }

@@ -75,6 +75,130 @@ class IntegrationTest(unittest.TestCase):
         response = self.client.patch('/api/pedidos/999/status', json={'status': 'inexistente'})
         self.assertEqual(response.status_code, 422, response.text)
 
+    def package(self, unit='g', size=100, price=10, stock=100, name='Farinha'):
+        response = self.client.post('/api/entradas', json={
+            'insumoId': 'novo', 'nome': name, 'quantidade': stock, 'unidade': unit,
+            'quantidadeEmbalagem': size, 'precoEmbalagem': price, 'alertaBaixo': 1})
+        self.assertEqual(response.status_code, 201, response.text)
+        return next(i for i in response.json()['insumos'] if i['nome'] == name)
+
+    def recipe(self, ingredient_id, amount=30, unit='g'):
+        response = self.client.post('/api/produtos', json={
+            'nome': 'Bolo', 'precoVenda': 20,
+            'ingredientes': [{'insumoId': ingredient_id, 'quantidade': amount, 'unidade': unit}]})
+        self.assertEqual(response.status_code, 201, response.text)
+        return response.json()['produtos'][-1]
+
+    def test_package_portion_cost_and_consumption(self):
+        item = self.package()
+        self.assertEqual(item['quantidadeEmbalagem'], 100)
+        self.assertEqual(item['precoEmbalagem'], 10)
+        self.assertEqual(item['custo'], 0.1)
+        product = self.recipe(item['id'])
+        self.assertEqual(product['custoCalculado'], 3)
+        response = self.client.post('/api/pedidos', json={
+            'cliente': 'Ana', 'dataEntrega': '2026-12-01',
+            'produtos': [{'id': product['id'], 'quantidade': 2}]})
+        self.assertEqual(response.status_code, 201, response.text)
+        self.assertEqual(response.json()['insumos'][0]['quantidade'], 40)
+        self.assertEqual(response.json()['pedidos'][0]['insumosConsumidos'][0]['unidade'], 'g')
+        persisted = self.client.get('/api/catalogo').json()
+        self.assertEqual(persisted['produtos'][0]['ingredientes'][0], {'insumoId': item['id'], 'quantidade': 30, 'unidade': 'g'})
+
+    def test_converts_grams_to_kilograms_and_millilitres_to_litres(self):
+        for unit, recipe_unit, price, expected_cost, name in [
+            ('kg', 'g', 8, 0.24, 'Farinha'), ('l', 'ml', 5, 0.15, 'Leite'),
+        ]:
+            with self.subTest(unit=unit):
+                item = self.package(unit=unit, size=1, price=price, stock=1, name=name)
+                product = self.recipe(item['id'], unit=recipe_unit)
+                self.assertEqual(product['custoCalculado'], expected_cost)
+                self.assertEqual(product['ingredientes'][0]['quantidade'], 0.03)
+
+    def test_keeps_per_unit_cost_for_counted_ingredients(self):
+        item = self.package(unit='un', size=12, price=12, stock=12, name='Ovos')
+        self.assertEqual(self.recipe(item['id'], amount=2, unit='un')['custoCalculado'], 2)
+
+    def test_rounds_only_final_money_total(self):
+        item = self.package(size=3, price=0.01, stock=100)
+        self.assertEqual(self.recipe(item['id'], amount=1.5)['custoCalculado'], 0.01)
+        response = self.client.post('/api/produtos', json={
+            'nome': 'Duas porções', 'precoVenda': 1,
+            'ingredientes': [{'insumoId': item['id'], 'quantidade': 0.5, 'unidade': 'g'},
+                             {'insumoId': item['id'], 'quantidade': 1, 'unidade': 'g'}]})
+        self.assertEqual(response.status_code, 201, response.text)
+        self.assertEqual(response.json()['produtos'][-1]['custoCalculado'], 0.01)
+
+    def test_does_not_truncate_cost_before_calculating_portion(self):
+        item = self.package(size=2000000, price=1, stock=2000000)
+        self.assertEqual(self.recipe(item['id'], amount=1000000)['custoCalculado'], 0.5)
+
+    def test_rejects_incompatible_dimensions_and_invalid_package(self):
+        item = self.package()
+        response = self.client.post('/api/produtos', json={
+            'nome': 'Inválida', 'precoVenda': 20,
+            'ingredientes': [{'insumoId': item['id'], 'quantidade': 30, 'unidade': 'ml'}]})
+        self.assertEqual(response.status_code, 422, response.text)
+        for fields in [{'quantidadeEmbalagem': 0, 'precoEmbalagem': 10}, {'quantidadeEmbalagem': 100}, {}]:
+            response = self.client.post('/api/entradas', json={'insumoId': item['id'], 'quantidade': 100, **fields})
+            self.assertEqual(response.status_code, 422, response.text)
+        result = self.client.get('/api/catalogo').json()
+        self.assertEqual(result['produtos'], [])
+        self.assertEqual(result['insumos'][0]['quantidade'], 100)
+
+    def test_legacy_count_requires_explicit_measure_interpretation(self):
+        product = self.setup_recipe()
+        item = self.client.get('/api/catalogo').json()['insumos'][0]
+        payload = {'insumoId': item['id'], 'quantidade': 100, 'unidade': 'g',
+                   'quantidadeEmbalagem': 100, 'precoEmbalagem': 50}
+        response = self.client.post('/api/entradas', json=payload)
+        self.assertEqual(response.status_code, 422, response.text)
+        original = self.client.get('/api/catalogo').json()
+        self.assertEqual(original['insumos'][0]['quantidade'], 100)
+        self.assertEqual(original['insumos'][0]['unidade'], 'un')
+        response = self.client.post('/api/entradas', json={**payload, 'conversaoEstoque': 'medida'})
+        self.assertEqual(response.status_code, 201, response.text)
+        result = response.json()
+        self.assertEqual(result['insumos'][0]['quantidade'], 200)
+        self.assertEqual(result['produtos'][0]['ingredientes'][0]['quantidade'], 30)
+        self.assertEqual(result['produtos'][0]['custoCalculado'], product['custoCalculado'])
+
+    def test_legacy_packages_convert_stock_alert_and_recipes_atomically(self):
+        item = self.package(unit='un', size=1, price=10, stock=2)
+        self.recipe(item['id'], amount=0.3, unit='un')
+        response = self.client.post('/api/entradas', json={
+            'insumoId': item['id'], 'quantidade': 100, 'unidade': 'g',
+            'quantidadeEmbalagem': 100, 'precoEmbalagem': 10, 'conversaoEstoque': 'embalagens'})
+        self.assertEqual(response.status_code, 201, response.text)
+        result = response.json()
+        self.assertEqual(result['insumos'][0]['quantidade'], 300)
+        self.assertEqual(result['insumos'][0]['alertaBaixo'], 100)
+        self.assertEqual(result['produtos'][0]['ingredientes'][0]['quantidade'], 30)
+        self.assertEqual(result['produtos'][0]['custoCalculado'], 3)
+
+    def test_switching_compatible_stock_units_preserves_physical_quantities(self):
+        item = self.package(size=1000, price=8, stock=1000)
+        self.recipe(item['id'])
+        response = self.client.post('/api/entradas', json={
+            'insumoId': item['id'], 'quantidade': 1, 'unidade': 'kg',
+            'quantidadeEmbalagem': 1, 'precoEmbalagem': 8})
+        self.assertEqual(response.status_code, 201, response.text)
+        result = response.json()
+        self.assertEqual(result['insumos'][0]['quantidade'], 2)
+        self.assertEqual(result['produtos'][0]['ingredientes'][0]['quantidade'], 0.03)
+        self.assertEqual(result['produtos'][0]['custoCalculado'], 0.24)
+
+    def test_conversion_never_silently_discards_existing_stock(self):
+        item = self.package(stock=0.000001)
+        response = self.client.post('/api/entradas', json={
+            'insumoId': item['id'], 'quantidade': 1, 'unidade': 'kg',
+            'quantidadeEmbalagem': 1, 'precoEmbalagem': 10})
+        self.assertEqual(response.status_code, 422, response.text)
+        persisted = self.client.get('/api/catalogo').json()
+        self.assertEqual(persisted['insumos'][0]['quantidade'], 0.000001)
+        self.assertEqual(persisted['insumos'][0]['unidade'], 'g')
+        self.assertEqual(len(persisted['entradas']), 1)
+
 
 if __name__ == '__main__':
     unittest.main()

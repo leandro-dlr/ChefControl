@@ -1,26 +1,19 @@
-﻿export function applyStockEntry(insumos, entry) {
-  const quantity = Number(entry.quantidade);
-  const cost = Number(entry.custo);
-  if (!Number.isFinite(quantity) || quantity <= 0) throw new Error('Informe uma quantidade maior que zero.');
-  if (!Number.isFinite(cost) || cost < 0) throw new Error('Informe um custo unitário válido.');
-  if (entry.insumoId === 'novo') {
-    const name = entry.nome.trim();
-    const alert = Number(entry.alertaBaixo);
-    if (!name) throw new Error('Informe o nome do novo insumo.');
-    if (!Number.isFinite(alert) || alert < 0) throw new Error('Informe um alerta mínimo válido.');
-    if (insumos.some(i => i.nome.toLocaleLowerCase('pt-BR') === name.toLocaleLowerCase('pt-BR'))) throw new Error('Esse insumo já existe. Selecione-o na lista.');
-    return [...insumos, { id: Math.max(0, ...insumos.map(i => i.id)) + 1, nome: name, quantidade: quantity, alertaBaixo: alert, custo: cost }];
-  }
-  if (!insumos.some(i => i.id === Number(entry.insumoId))) throw new Error('Selecione um insumo.');
-  return insumos.map(i => i.id === Number(entry.insumoId) ? { ...i, quantidade: Math.round((i.quantidade + quantity) * 1e6) / 1e6, custo: cost } : i);
+import { ingredientQuantity, stockUnit } from './units.js';
+import { portionFraction, totalCost } from './recipeCost.js';
+
+function exactIngredientCost(ingredient, insumos) {
+  const item = insumos.find(i => i.id === Number(ingredient.insumoId));
+  const used = ingredientQuantity(ingredient, item);
+  return portionFraction(item, used);
+}
+
+export function ingredientCost(ingredient, insumos) {
+  const [numerator, denominator] = exactIngredientCost(ingredient, insumos);
+  return Number(numerator) / Number(denominator);
 }
 
 export function recipeCost(ingredients, insumos) {
-  return Math.round(ingredients.reduce((sum, ingredient) => {
-    const insumo = insumos.find(i => i.id === Number(ingredient.insumoId));
-    if (!insumo || !Number.isFinite(Number(ingredient.quantidade)) || Number(ingredient.quantidade) <= 0) throw new Error('Selecione os insumos e informe quantidades maiores que zero.');
-    return sum + insumo.custo * Number(ingredient.quantidade);
-  }, 0) * 100) / 100;
+  return totalCost(ingredients.map(ingredient => exactIngredientCost(ingredient, insumos)));
 }
 
 export function prepareRecipe(form, insumos) {
@@ -28,10 +21,12 @@ export function prepareRecipe(form, insumos) {
   const precoVenda = Number(form.precoVenda);
   if (!nome) throw new Error('Informe o nome da receita.');
   if (!Number.isFinite(precoVenda) || precoVenda <= 0) throw new Error('Informe um preço de venda maior que zero.');
-  const ingredientes = form.ingredientes.map(i => ({ insumoId: Number(i.insumoId), quantidade: Number(i.quantidade) }));
-  if (ingredientes.length === 0) throw new Error('Adicione pelo menos um ingrediente para controlar o estoque.');
+  const ingredientes = form.ingredientes.map(ingredient => {
+    const item = insumos.find(i => i.id === Number(ingredient.insumoId));
+    return { insumoId: Number(ingredient.insumoId), quantidade: ingredientQuantity(ingredient, item), unidade: stockUnit(item) };
+  });
+  if (!ingredientes.length) throw new Error('Adicione pelo menos um ingrediente para controlar o estoque.');
   const custoCalculado = recipeCost(ingredientes, insumos);
-  if (!Number.isFinite(custoCalculado) || custoCalculado < 0) throw new Error('Informe um custo válido.');
   return { nome, precoVenda, custoCalculado, ingredientes, modoCusto: 'insumos', preparo: form.preparo.trim() };
 }
 
@@ -52,17 +47,20 @@ export function checkOrderStock(items, produtos, insumos) {
     }
     for (const ingredient of product.ingredientes) {
       const id = Number(ingredient.insumoId);
-      const quantity = stockUnits(ingredient.quantidade);
-      if (!Number.isSafeInteger(quantity) || quantity <= 0 || !insumos.some(i => i.id === id)) {
-        errors.push(`Revise os insumos da receita “${product.nome}”.`);
-        continue;
+      try {
+        const stock = insumos.find(i => i.id === id);
+        const used = stockUnits(ingredientQuantity(ingredient, stock));
+        const total = (needed.get(id) ?? 0) + used * item.quantidade;
+        if (!Number.isSafeInteger(total) || total <= 0) throw new Error('Quantidade inválida.');
+        needed.set(id, total);
+      } catch {
+        errors.push(`Revise as quantidades e unidades da receita “${product.nome}”.`);
       }
-      needed.set(id, (needed.get(id) ?? 0) + quantity * item.quantidade);
     }
   }
   const requirements = [...needed].map(([id, units]) => {
     const item = insumos.find(i => i.id === id);
-    return { insumoId: id, nome: item.nome, necessario: units / 1e6, disponivel: item.quantidade, falta: Math.max(0, units - stockUnits(item.quantidade)) / 1e6 };
+    return { insumoId: id, nome: item.nome, unidade: stockUnit(item), necessario: units / 1e6, disponivel: item.quantidade, falta: Math.max(0, units - stockUnits(item.quantidade)) / 1e6 };
   });
   const shortages = requirements.filter(i => i.falta > 0);
   return { requirements, shortages, errors: [...new Set(errors)], canSave: items.length > 0 && errors.length === 0 && shortages.length === 0 };
@@ -71,14 +69,13 @@ export function checkOrderStock(items, produtos, insumos) {
 export function consumeOrderStock(items, produtos, insumos) {
   const check = checkOrderStock(items, produtos, insumos);
   if (check.errors.length) throw new Error(check.errors.join(' '));
-  if (check.shortages.length) throw new Error(`Falta de insumos: ${check.shortages.map(i => `${i.nome} — faltam ${i.falta.toLocaleString('pt-BR', { maximumFractionDigits: 6 })}`).join('; ')}.`);
+  if (check.shortages.length) throw new Error(`Falta de insumos: ${check.shortages.map(i => `${i.nome} — faltam ${i.falta.toLocaleString('pt-BR', { maximumFractionDigits: 6 })} ${i.unidade}`).join('; ')}.`);
   if (!check.canSave) throw new Error('Adicione pelo menos um produto ao pedido.');
   return {
     insumos: insumos.map(i => {
       const needed = check.requirements.find(r => r.insumoId === i.id);
       return needed ? { ...i, quantidade: (stockUnits(i.quantidade) - stockUnits(needed.necessario)) / 1e6 } : i;
     }),
-    consumidos: check.requirements.map(i => ({ insumoId: i.insumoId, nome: i.nome, quantidade: i.necessario }))
+    consumidos: check.requirements.map(i => ({ insumoId: i.insumoId, nome: i.nome, quantidade: i.necessario, unidade: i.unidade })),
   };
 }
-

@@ -4,17 +4,16 @@
   --order-orange: #FF5E1E;
   --order-vanilla: #FFFDF5;
   color: var(--order-ink);
-  font-family: 'Plus Jakarta Sans', sans-serif;
+  font-family: var(--font-sans);
 }
 .new-order h2, .new-order h3, .new-order h4, .new-order .order-heading,
-.new-order button, .new-order label { font-family: 'Fredoka', sans-serif; letter-spacing: -.01em; }
+.new-order button, .new-order label { font-family: 'Fredoka Variable', sans-serif; letter-spacing: -.01em; }
 .new-order .order-panel { background: white; border: 3.2px solid var(--order-ink); border-radius: 24px; box-shadow: 5px 5px 0 var(--order-ink); }
 .new-order .order-outline { border: 2.8px solid var(--order-ink); }
 .new-order .order-shadow { box-shadow: 2px 2px 0 var(--order-ink); }
 .new-order .order-button { border: 2.8px solid var(--order-ink); border-radius: 16px; box-shadow: 3.5px 3.5px 0 var(--order-ink); font-weight: 600; }
-.new-order .order-button:hover { transform: translate(-1.5px, -1.5px); box-shadow: 5px 5px 0 var(--order-ink); }
-.new-order .order-button:active { transform: translate(2px, 2px); box-shadow: 1px 1px 0 var(--order-ink); }
-.new-order .order-field { width: 100%; background: var(--order-vanilla); border: 2.8px solid var(--order-ink); border-radius: 16px; padding: 12px 14px; box-shadow: 2px 2px 0 var(--order-ink); font: 600 14px 'Plus Jakarta Sans', sans-serif; }
+.new-order .order-button:active { transform: scale(0.97); box-shadow: 1px 1px 0 var(--order-ink); }
+.new-order .order-field { width: 100%; background: var(--order-vanilla); border: 2.8px solid var(--order-ink); border-radius: 16px; padding: 12px 14px; box-shadow: 2px 2px 0 var(--order-ink); font: 600 14px var(--font-sans); }
 .new-order label { display: block; font-size: 12px; font-weight: 600; margin-bottom: 6px; }
 .new-order .order-section-title { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; padding-bottom: 14px; margin-bottom: 20px; border-bottom: 2px dashed #E5E7EB; }
 .new-order .order-actions { position: sticky; bottom: -16px; background: #FFFFFFF5; border: 3px solid var(--order-ink); border-radius: 20px; padding: 16px; box-shadow: 5px 5px 0 var(--order-ink); z-index: 5; }
