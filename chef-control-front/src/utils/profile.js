@@ -1,4 +1,5 @@
 import { DEFAULT_MARKUP_PERCENT, parseMarkupPercent } from './pricing.js';
+import { CNPJ_ERROR, isValidCnpj } from './validators.js';
 
 export const PROFILE_KEY = 'chefcontrol-profile';
 export const profileRoles = [
@@ -48,8 +49,9 @@ export function saveProfile(value) {
   if (value.markupPercent !== undefined) parseMarkupPercent(value.markupPercent);
   const profile = normalizeProfile(value);
   if (!profile.name) throw new Error('Informe seu nome completo.');
+  if (!isValidCnpj(profile.document)) throw new Error(CNPJ_ERROR);
   try { localStorage.setItem(PROFILE_KEY, JSON.stringify(profile)); }
-  catch { throw new Error('Não foi possível salvar neste dispositivo. Verifique se o armazenamento do navegador está disponível e tem espaço.'); }
+  catch { throw new Error('Não foi possível salvar neste dispositivo. Verifique se há espaço livre no computador.'); }
   return profile;
 }
 

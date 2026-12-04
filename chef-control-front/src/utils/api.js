@@ -10,7 +10,7 @@ export async function request(path, { method = 'GET', body, signal } = {}) {
     });
   } catch (error) {
     if (error.name === 'AbortError') throw error;
-    throw new Error('Não foi possível conectar à API. Confira se o backend está iniciado.');
+    throw new Error('Não foi possível acessar os dados. Feche e abra o ChefControl novamente.');
   }
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));

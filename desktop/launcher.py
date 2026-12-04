@@ -122,6 +122,8 @@ def single_instance():
 
 def run(data_dir, *, smoke=False, smoke_ui=False, on_loaded=None, hidden=False):
     data_dir.mkdir(parents=True, exist_ok=True)
+    # A interface é em português: datas e números seguem pt-BR mesmo em um Windows em outro idioma.
+    os.environ.setdefault('WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS', '--lang=pt-BR')
     configure_logging(data_dir)
     server = LocalServer(create_app(data_dir), port=0 if (smoke or smoke_ui) else PORT)
     try:

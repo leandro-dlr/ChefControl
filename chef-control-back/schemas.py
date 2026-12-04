@@ -1,7 +1,8 @@
+import re
 from datetime import date
 from decimal import Decimal
 from typing import Annotated, Literal
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, field_validator
 
 Number = Annotated[Decimal, Field(ge=0, le=1000000000, allow_inf_nan=False)]
 Positive = Annotated[Decimal, Field(gt=0, le=1000000000, allow_inf_nan=False)]
@@ -48,6 +49,18 @@ class Order(Input):
     observacoes: str = Field(default='', max_length=5000)
     pagamento: str = Field(default='pix', max_length=30)
     sinalPrevisto: Number = Decimal(0)
+
+    @field_validator('telefone')
+    @classmethod
+    def valid_phone(cls, value):
+        if not value:
+            return value
+        digits = re.sub(r'\D', '', value)
+        if value.startswith('+'):
+            digits = digits[2:] if digits.startswith('55') else ''
+        if not re.fullmatch(r'\+?[\d\s().-]+', value) or len(digits) not in (10, 11):
+            raise ValueError('Informe um telefone com DDD.')
+        return value
 
 class StatusUpdate(Input):
     status: Literal['pendente', 'producao', 'pronto', 'entregue']

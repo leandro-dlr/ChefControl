@@ -1,4 +1,4 @@
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from decimal import Decimal
 from fractions import Fraction
 from fastapi import APIRouter, Depends, HTTPException
@@ -74,6 +74,7 @@ def stock_entry(data: StockEntry, db: Session = Depends(get_db)):
             if item is None:
                 raise HTTPException(404, 'Insumo não encontrado.')
         target = data.unidade or item.unidade_medida
+        old_size, factor = item.quantidade_embalagem, Decimal(1)
         package_size = quantity(data.quantidadeEmbalagem) if data.quantidadeEmbalagem is not None else item.quantidade_embalagem
         if package_size <= 0:
             raise HTTPException(422, 'O conteúdo da embalagem deve ser maior que zero.')
@@ -102,6 +103,9 @@ def stock_entry(data: StockEntry, db: Session = Depends(get_db)):
             item.unidade_medida = target
         if package_size <= 0:
             raise HTTPException(422, 'O conteúdo da embalagem ficou abaixo da precisão permitida.')
+        # Guarda a embalagem anterior, já na unidade final, para permitir o estorno.
+        previous = None if data.insumoId == 'novo' else {
+            'quantidadeEmbalagem': float(quantity(old_size * factor)), 'precoEmbalagem': float(item.preco_compra)}
         received = quantity(data.quantidade)
         if received <= 0:
             raise HTTPException(422, 'A quantidade recebida é menor que a precisão do estoque.')
@@ -113,6 +117,7 @@ def stock_entry(data: StockEntry, db: Session = Depends(get_db)):
             raise HTTPException(422, 'O preço da embalagem ficou abaixo da precisão permitida.')
         cost = item.preco_compra / package_size
         db.add(Entrada(insumo_id=item.id, detalhes={
+            'anterior': previous,
             'insumoId': item.id, 'nome': item.nome, 'quantidade': float(received),
             'unidade': target, 'quantidadeEmbalagem': float(package_size), 'precoEmbalagem': float(item.preco_compra),
             'custo': float(cost), 'valorTotal': float(money(Fraction(received) * Fraction(item.preco_compra) / Fraction(package_size))), 'data': datetime.now(timezone.utc).isoformat()}))
@@ -141,6 +146,8 @@ def update_recipe(id: int, data: Recipe, db: Session = Depends(get_db)):
 
 @router.post('/pedidos', status_code=201)
 def create_order(data: Order, db: Session = Depends(get_db)):
+    if data.dataEntrega < date.today():
+        raise HTTPException(422, 'A data de retirada não pode estar no passado.')
     with db.begin():
         stock = {i.id: i for i in db.scalars(select(Insumo).order_by(Insumo.id).with_for_update()).all()}
         needed, items = {}, []
@@ -159,7 +166,7 @@ def create_order(data: Order, db: Session = Depends(get_db)):
         for id, quantity in needed.items():
             ingredient = stock[id]
             if ingredient.quantidade_estoque < quantity:
-                raise HTTPException(409, f'Estoque insuficiente de {ingredient.nome}. Atualize a página.')
+                raise HTTPException(409, f'Estoque insuficiente de {ingredient.nome}. Registre uma entrada ou reduza o pedido.')
             ingredient.quantidade_estoque -= quantity
             consumed.append({'insumoId': id, 'nome': ingredient.nome, 'quantidade': float(quantity), 'unidade': ingredient.unidade_medida})
         total = round(subtotal + data.taxa - data.desconto, 2)
@@ -177,4 +184,65 @@ def create_order(data: Order, db: Session = Depends(get_db)):
 def change_status(id: int, data: StatusUpdate, db: Session = Depends(get_db)):
     with db.begin():
         require(db, Pedido, id).status = data.status
+    return catalog(db)
+
+@router.delete('/pedidos/{id}')
+def delete_order(id: int, devolverEstoque: bool = False, db: Session = Depends(get_db)):
+    with db.begin():
+        order = require(db, Pedido, id)
+        if devolverEstoque:
+            for used in order.detalhes.get('insumosConsumidos', []):
+                item = db.get(Insumo, used['insumoId'])
+                if item is None or item.nome != used['nome']:
+                    raise HTTPException(409, f"O insumo {used['nome']} foi excluído. Exclua o pedido sem devolver ao estoque.")
+                try:
+                    amount = convert(Decimal(str(used['quantidade'])), used['unidade'], item.unidade_medida)
+                except HTTPException:
+                    raise HTTPException(409, f"A unidade de {used['nome']} mudou. Exclua o pedido sem devolver ao estoque.")
+                item.quantidade_estoque += amount
+        db.delete(order)
+    return catalog(db)
+
+@router.delete('/produtos/{id}')
+def delete_recipe(id: int, db: Session = Depends(get_db)):
+    with db.begin():
+        product = require(db, Produto, id)
+        if db.scalar(select(ItemPedido.id).where(ItemPedido.produto_id == id).limit(1)) is not None:
+            raise HTTPException(409, 'Esta receita aparece em pedidos. Exclua esses pedidos antes.')
+        db.delete(product)
+    return catalog(db)
+
+@router.delete('/insumos/{id}')
+def delete_ingredient(id: int, db: Session = Depends(get_db)):
+    with db.begin():
+        item = require(db, Insumo, id)
+        recipes = db.scalars(select(Produto.nome).join(ReceitaInsumo).where(ReceitaInsumo.insumo_id == id).distinct()).all()
+        if recipes:
+            raise HTTPException(409, f"Insumo usado nas receitas: {', '.join(recipes)}. Retire-o delas antes.")
+        for entry in db.scalars(select(Entrada).where(Entrada.insumo_id == id)).all():
+            db.delete(entry)
+        db.flush()
+        db.delete(item)
+    return catalog(db)
+
+@router.delete('/entradas/{id}')
+def reverse_entry(id: int, db: Session = Depends(get_db)):
+    with db.begin():
+        entry = require(db, Entrada, id)
+        history = db.scalars(select(Entrada).where(Entrada.insumo_id == entry.insumo_id).order_by(Entrada.id)).all()
+        if history[-1].id != entry.id:
+            raise HTTPException(409, 'Estorne primeiro a entrada mais recente deste insumo.')
+        item = require(db, Insumo, entry.insumo_id)
+        details = entry.detalhes
+        amount = convert(Decimal(str(details['quantidade'])), details.get('unidade') or item.unidade_medida, item.unidade_medida)
+        if item.quantidade_estoque < amount:
+            raise HTTPException(409, 'Parte desta entrada já foi usada; o estoque ficaria negativo.')
+        item.quantidade_estoque -= amount
+        previous = details.get('anterior')
+        if previous is None and len(history) > 1 and history[-2].detalhes.get('unidade') == item.unidade_medida:
+            previous = history[-2].detalhes
+        if previous and previous.get('quantidadeEmbalagem'):
+            item.quantidade_embalagem = quantity(Decimal(str(previous['quantidadeEmbalagem'])))
+            item.preco_compra = quantity(Decimal(str(previous['precoEmbalagem'])))
+        db.delete(entry)
     return catalog(db)

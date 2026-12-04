@@ -4,6 +4,7 @@ import ProfileFields from '../components/ProfileFields';
 import SelectionGroup from '../components/ui/SelectionGroup';
 import { AnimatedContent, Reveal } from '../components/ui/Motion';
 import Tooltip from '../components/ui/Tooltip';
+import DecimalInput from '../components/ui/DecimalInput';
 import { formatCurrency } from '../utils/helpers';
 import { MAX_MARKUP_PERCENT, suggestedPrice } from '../utils/pricing';
 import './Perfil.css';
@@ -77,8 +78,8 @@ export default function Perfil({ profile, onSave, showToast }) {
         </>}
         {tab === 'alertas' && <section className="space-y-4">
           <h2 className="profile-heading"><span>03</span>Preferências de Alertas da Confeitaria</h2>
-          <p className="text-xs text-ink/65">Preferências salvas neste dispositivo. Envio de alertas e integrações ainda não estão disponíveis.</p>
-          <div className="grid xl:grid-cols-3 gap-4">{[['stock', 'Estoque Crítico', 'Avisar sobre insumos abaixo do estoque mínimo.', 'Alta Prioridade'], ['oven', 'Campainha de Forno', 'Preferência por avisos sonoros de produção.', 'Alarme Sonoro'], ['summary', 'Resumo Diário', 'Preferência por um resumo de fechamento.', 'Fechamento']].map(([name, title, text, badge]) => <label key={name} className="profile-alert"><div className="flex justify-between gap-3"><Bell size={22} aria-hidden="true" /><span className="profile-switch"><input type="checkbox" aria-label={title} checked={draft[name]} onChange={event => change(name, event.target.checked)} /><span className="profile-switch-track" aria-hidden="true" /></span></div><strong>{title}</strong><p>{text}</p><span>{badge}</span></label>)}</div>
+          <p className="text-xs text-ink/65">Em breve: o envio de alertas ainda não está disponível, por isso as opções estão desativadas.</p>
+          <div className="grid xl:grid-cols-3 gap-4">{[['stock', 'Estoque Crítico', 'Avisar sobre insumos abaixo do estoque mínimo.', 'Alta Prioridade'], ['oven', 'Campainha de Forno', 'Preferência por avisos sonoros de produção.', 'Alarme Sonoro'], ['summary', 'Resumo Diário', 'Preferência por um resumo de fechamento.', 'Fechamento']].map(([name, title, text, badge]) => <label key={name} className="profile-alert"><div className="flex justify-between gap-3"><Bell size={22} aria-hidden="true" /><span className="profile-switch"><input type="checkbox" aria-label={title} disabled checked={false} onChange={event => change(name, event.target.checked)} /><span className="profile-switch-track" aria-hidden="true" /></span></div><strong>{title}</strong><p>{text}</p><span>{badge}</span></label>)}</div>
         </section>}
         {tab === 'confeitaria' && <section className="space-y-5"><h2 className="profile-heading"><span><Store size={16} aria-hidden="true" /></span>Dados da Confeitaria</h2><ProfileFields section="business" value={draft} onChange={change} /></section>}
         {tab === 'precificacao' && <section className="space-y-5">
@@ -86,7 +87,7 @@ export default function Perfil({ profile, onSave, showToast }) {
           <p className="text-sm text-ink/70">Defina quanto deseja ganhar sobre o custo dos ingredientes. Essa porcentagem será usada nas sugestões de todas as receitas.</p>
           <div className="profile-inset space-y-4">
             <label className="profile-field max-w-sm" htmlFor="profile-markup">Ganho sobre o custo (%)
-              <input id="profile-markup" aria-describedby="profile-markup-help" required type="number" min="0" max={MAX_MARKUP_PERCENT} step="0.01" value={draft.markupPercent} onChange={event => change('markupPercent', event.target.value)} inputMode="decimal" />
+              <DecimalInput id="profile-markup" aria-describedby="profile-markup-help" required min="0" max={MAX_MARKUP_PERCENT} value={draft.markupPercent} onValueChange={value => change('markupPercent', value)} />
             </label>
             <p id="profile-markup-help" className="text-xs text-ink/65">Preço sugerido = custo dos ingredientes + a porcentagem de ganho sobre esse custo. O valor inicial é 50%; você pode alterá-lo.</p>
             <div className="rounded-xl border-2 border-ink bg-cream p-4 text-sm space-y-1" aria-label="Exemplo de preço sugerido">

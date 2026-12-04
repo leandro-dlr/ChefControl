@@ -49,7 +49,7 @@ test('ganho salvo atualiza sugestões, preserva preços e permite escolher o val
   await expect(price).toHaveValue('20');
   await dialog.getByLabel('Quantidade usada').fill('30');
   await dialog.getByRole('button', { name: 'Usar preço sugerido', exact: true }).click();
-  await expect(price).toHaveValue('5.27');
+  await expect(price).toHaveValue('5,27');
   await price.fill('6.80');
   await dialog.getByRole('button', { name: 'Salvar Alterações', exact: true }).click();
   await expect(dialog).toHaveCount(0);
@@ -80,8 +80,8 @@ test('receita incompleta não oferece sugestão e descartar a porcentagem manté
   await dialog.getByLabel('Quantidade usada').fill('30');
   await expect(dialog.getByRole('region', { name: 'Resumo de precificação' })).toContainText(/R\$\s*4,50/);
   await dialog.getByRole('button', { name: 'Usar preço sugerido' }).click();
-  await expect(dialog.getByLabel('Preço de venda')).toHaveValue('4.50');
+  await expect(dialog.getByLabel('Preço de venda')).toHaveValue('4,50');
   await dialog.getByLabel('Quantidade usada').fill('');
   await expect(dialog.getByRole('button', { name: 'Usar preço sugerido' })).toBeDisabled();
-  await expect(dialog.getByLabel('Preço de venda')).toHaveValue('4.50');
+  await expect(dialog.getByLabel('Preço de venda')).toHaveValue('4,50');
 });

@@ -1,8 +1,8 @@
 import { Toaster } from 'sonner';
 
 export default function Toast() {
-  return <Toaster position="top-right" closeButton duration={3000} gap={12}
-    offset={24} mobileOffset={16} visibleToasts={3}
+  return <Toaster position="bottom-right" closeButton duration={3000} gap={12}
+    offset={24} mobileOffset={{ bottom: 96 }} visibleToasts={3}
     containerAriaLabel="Notificações"
     toastOptions={{ closeButtonAriaLabel: 'Fechar mensagem', style: {
       background: 'var(--color-cream)', color: 'var(--color-ink)',

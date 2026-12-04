@@ -5,6 +5,7 @@ import { ingredientCost, prepareRecipe, recipeCost } from '../utils/inventory';
 import { compatibleUnits, convertQuantity, formatQuantity, recipeUnit, stockUnit, unitCost, formatUnitCost } from '../utils/units';
 import { DEFAULT_MARKUP_PERCENT, MAX_SALE_PRICE, formatMarkup, suggestedPrice } from '../utils/pricing';
 import { MotionItem, Reveal } from './ui/Motion';
+import DecimalInput from './ui/DecimalInput';
 
 const fieldClass = 'w-full border-2 border-ink rounded-xl bg-white p-3 text-sm';
 
@@ -20,8 +21,9 @@ export default function ReceitaForm({ produto, insumos, markupPercent = DEFAULT_
     ingredientes: produto?.ingredientes?.map(i => restoreIngredient(i, insumos)) ?? [], preparo: produto?.preparo ?? '' }));
   const [error, setError] = useState('');
   const [pending, setPending] = useState(false);
+  const [lossAccepted, setLossAccepted] = useState(false);
   const submitting = useRef(false);
-  const update = (key, value) => { setForm(prev => ({ ...prev, [key]: value })); setError(''); };
+  const update = (key, value) => { setForm(prev => ({ ...prev, [key]: value })); setError(''); setLossAccepted(false); };
   const updateIngredient = (index, patch) => update('ingredientes', form.ingredientes.map((item, i) => i === index ? { ...item, ...patch } : item));
   const selectIngredient = (index, id) => {
     const item = insumos.find(i => i.id === Number(id));
@@ -40,9 +42,11 @@ export default function ReceitaForm({ produto, insumos, markupPercent = DEFAULT_
   const suggestion = suggestedPrice(cost, markupPercent);
   const canUseSuggestion = suggestion !== null && suggestion > 0 && suggestion <= MAX_SALE_PRICE;
   const hasPrice = Number.isFinite(price) && price > 0;
+  const isLoss = cost !== null && hasPrice && price < cost;
   const submit = async event => {
     event.preventDefault();
     if (submitting.current) return;
+    if (isLoss && !lossAccepted) { setLossAccepted(true); return; }
     submitting.current = true; setPending(true);
     try { await onSave(prepareRecipe(form, insumos)); }
     catch (error) { setError(error.message); }
@@ -61,7 +65,7 @@ export default function ReceitaForm({ produto, insumos, markupPercent = DEFAULT_
         return <MotionItem as="fieldset" layout key={ingredient._key} className="border-2 border-ink rounded-xl p-3 space-y-3">
           <div><label htmlFor={`recipe-ingredient-${ingredient._key}`} className="text-xs font-bold block mb-1">Insumo {index + 1}</label><select id={`recipe-ingredient-${ingredient._key}`} required value={ingredient.insumoId} onChange={e => selectIngredient(index, e.target.value)} className={fieldClass}><option value="">Selecione...</option>{insumos.map(i => <option key={i.id} value={i.id}>{i.nome} — {formatUnitCost(unitCost(i))}/{stockUnit(i)}</option>)}</select></div>
           <div className="flex flex-wrap items-end gap-2">
-            <div className="flex-1 min-w-28"><label htmlFor={`recipe-quantity-${ingredient._key}`} className="text-xs font-bold block mb-1">Quantidade usada *</label><input id={`recipe-quantity-${ingredient._key}`} required type="number" min="0.000001" max="1000000" step="0.000001" placeholder="Ex.: 30" value={ingredient.quantidade} onChange={e => updateIngredient(index, { quantidade: e.target.value })} className={fieldClass} /></div>
+            <div className="flex-1 min-w-28"><label htmlFor={`recipe-quantity-${ingredient._key}`} className="text-xs font-bold block mb-1">Quantidade usada *</label><DecimalInput id={`recipe-quantity-${ingredient._key}`} required min="0.000001" max="1000000" decimals={6} placeholder="Ex.: 30" value={ingredient.quantidade} onValueChange={value => updateIngredient(index, { quantidade: value })} className={fieldClass} /></div>
             <div className="w-28"><label htmlFor={`recipe-unit-${ingredient._key}`} className="text-xs font-bold block mb-1">Unidade</label><select id={`recipe-unit-${ingredient._key}`} value={ingredient.unidade} onChange={e => selectUnit(index, e.target.value)} className={fieldClass}>{compatibleUnits(stockUnit(item)).map(unit => <option key={unit.value} value={unit.value}>{unit.value}</option>)}</select></div>
             <button type="button" aria-label={`Remover ingrediente ${index + 1}`} onClick={() => update('ingredientes', form.ingredientes.filter((_, i) => i !== index))} className="border-2 border-ink rounded-xl p-3 bg-white text-sm">Remover</button>
           </div>
@@ -82,10 +86,11 @@ export default function ReceitaForm({ produto, insumos, markupPercent = DEFAULT_
     </section>
     <div className="space-y-2">
       <label htmlFor="recipe-price" className="block font-bold text-sm">Preço de venda da receita (R$) *</label>
-      <div className="flex flex-wrap items-center gap-3"><input id="recipe-price" aria-describedby="recipe-suggestion-help" required type="number" min="0.01" max={MAX_SALE_PRICE} step="0.01" value={form.precoVenda} onChange={e => update('precoVenda', e.target.value)} className={`${fieldClass} flex-1 min-w-36`} /><button type="button" disabled={!canUseSuggestion} onClick={() => update('precoVenda', suggestion.toFixed(2))} className="pop-button rounded-xl bg-white px-4 py-3 text-xs">Usar preço sugerido</button></div>
+      <div className="flex flex-wrap items-center gap-3"><DecimalInput id="recipe-price" aria-describedby="recipe-suggestion-help" required min="0.01" max={MAX_SALE_PRICE} value={form.precoVenda} onValueChange={value => update('precoVenda', value)} className={`${fieldClass} flex-1 min-w-36`} /><button type="button" disabled={!canUseSuggestion} onClick={() => update('precoVenda', suggestion.toFixed(2))} className="pop-button rounded-xl bg-white px-4 py-3 text-xs">Usar preço sugerido</button></div>
       <p className="text-xs text-ink/65">Use a sugestão ou informe o valor pelo qual deseja vender a receita.</p>
     </div>
+    <Reveal open={isLoss} as="p" role="status" className="text-red-800 bg-red-50 p-3 rounded-xl text-sm font-bold">{isLoss ? `Prejuízo: o preço de venda está ${formatCurrency(cost - price)} abaixo do custo.` : ''}{isLoss && lossAccepted ? ' Clique novamente para salvar mesmo assim.' : ''}</Reveal>
     <Reveal open={!!error} as="p" role="alert" className="text-red-800 bg-red-50 p-3 rounded-xl text-sm">{error}</Reveal>
-    <div className="flex flex-wrap justify-end gap-3"><button type="button" onClick={onCancel} className="pop-button rounded-xl bg-white px-4 py-2.5">Cancelar</button><button type="submit" disabled={pending} className="pop-button rounded-xl bg-banana px-4 py-2.5">{pending ? 'Salvando…' : produto ? 'Salvar Alterações' : 'Adicionar Receita'}</button></div>
+    <div className="flex flex-wrap justify-end gap-3"><button type="button" onClick={onCancel} className="pop-button rounded-xl bg-white px-4 py-2.5">Cancelar</button><button type="submit" disabled={pending} className="pop-button rounded-xl bg-banana px-4 py-2.5">{pending ? 'Salvando…' : isLoss && lossAccepted ? 'Salvar com prejuízo' : produto ? 'Salvar Alterações' : 'Adicionar Receita'}</button></div>
   </form>;
 }

@@ -41,7 +41,7 @@ class IntegrationTest(unittest.TestCase):
     def test_persistence_order_stock_and_status(self):
         product = self.setup_recipe()
         response = self.client.post('/api/pedidos', json={
-            'cliente': 'Ana', 'dataEntrega': '2026-12-01', 'total': 0,
+            'cliente': 'Ana', 'dataEntrega': '2099-12-01', 'total': 0,
             'produtos': [{'id': product['id'], 'quantidade': 2, 'precoVenda': 0}]})
         self.assertEqual(response.status_code, 201, response.text)
         result = response.json()
@@ -57,11 +57,11 @@ class IntegrationTest(unittest.TestCase):
     def test_shortage_and_validation_do_not_consume_stock(self):
         product = self.setup_recipe()
         response = self.client.post('/api/pedidos', json={
-            'cliente': 'Ana', 'dataEntrega': '2026-12-01',
+            'cliente': 'Ana', 'dataEntrega': '2099-12-01',
             'produtos': [{'id': product['id'], 'quantidade': 4}]})
         self.assertEqual(response.status_code, 409, response.text)
         response = self.client.post('/api/pedidos', json={
-            'cliente': 'Ana', 'dataEntrega': '2026-12-01', 'sinalPrevisto': 100,
+            'cliente': 'Ana', 'dataEntrega': '2099-12-01', 'sinalPrevisto': 100,
             'produtos': [{'id': product['id'], 'quantidade': 1}]})
         self.assertEqual(response.status_code, 422, response.text)
         result = self.client.get('/api/catalogo').json()
@@ -97,7 +97,7 @@ class IntegrationTest(unittest.TestCase):
         product = self.recipe(item['id'])
         self.assertEqual(product['custoCalculado'], 3)
         response = self.client.post('/api/pedidos', json={
-            'cliente': 'Ana', 'dataEntrega': '2026-12-01',
+            'cliente': 'Ana', 'dataEntrega': '2099-12-01',
             'produtos': [{'id': product['id'], 'quantidade': 2}]})
         self.assertEqual(response.status_code, 201, response.text)
         self.assertEqual(response.json()['insumos'][0]['quantidade'], 40)
@@ -198,6 +198,59 @@ class IntegrationTest(unittest.TestCase):
         self.assertEqual(persisted['insumos'][0]['quantidade'], 0.000001)
         self.assertEqual(persisted['insumos'][0]['unidade'], 'g')
         self.assertEqual(len(persisted['entradas']), 1)
+
+    def order(self, product_id, **fields):
+        return self.client.post('/api/pedidos', json={
+            'cliente': 'Ana', 'dataEntrega': '2099-12-01',
+            'produtos': [{'id': product_id, 'quantidade': 1}], **fields})
+
+    def test_rejects_past_date_and_invalid_phone(self):
+        product = self.recipe(self.package()['id'])
+        for fields in [{'dataEntrega': '2020-01-01'}, {'telefone': 'abcdef'}, {'telefone': '123'}]:
+            response = self.order(product['id'], **fields)
+            self.assertEqual(response.status_code, 422, response.text)
+        response = self.order(product['id'], telefone='+55 (85) 98765-4321')
+        self.assertEqual(response.status_code, 201, response.text)
+
+    def test_deleting_orders_optionally_returns_stock(self):
+        product = self.recipe(self.package()['id'])
+        for restore, expected in [('true', 100), ('false', 70)]:
+            order = self.order(product['id']).json()['pedidos'][-1]
+            response = self.client.delete(f"/api/pedidos/{order['id']}?devolverEstoque={restore}")
+            self.assertEqual(response.status_code, 200, response.text)
+            self.assertEqual(response.json()['pedidos'], [])
+            self.assertEqual(response.json()['insumos'][0]['quantidade'], expected)
+
+    def test_deletion_respects_references(self):
+        item = self.package()
+        product = self.recipe(item['id'])
+        order = self.order(product['id']).json()['pedidos'][0]
+        self.assertEqual(self.client.delete(f"/api/produtos/{product['id']}").status_code, 409)
+        self.assertEqual(self.client.delete(f"/api/insumos/{item['id']}").status_code, 409)
+        for path in [f"/api/pedidos/{order['id']}", f"/api/produtos/{product['id']}", f"/api/insumos/{item['id']}"]:
+            response = self.client.delete(path)
+            self.assertEqual(response.status_code, 200, response.text)
+        result = response.json()
+        self.assertEqual([result[key] for key in ('insumos', 'produtos', 'pedidos', 'entradas')], [[], [], [], []])
+
+    def test_reversing_latest_entry_restores_stock_and_package(self):
+        item = self.package(size=1000, price=8, stock=1000)
+        response = self.client.post('/api/entradas', json={
+            'insumoId': item['id'], 'quantidade': 1, 'unidade': 'kg',
+            'quantidadeEmbalagem': 1, 'precoEmbalagem': 1050})
+        first, second = response.json()['entradas']
+        self.assertEqual(self.client.delete(f"/api/entradas/{first['id']}").status_code, 409)
+        response = self.client.delete(f"/api/entradas/{second['id']}")
+        self.assertEqual(response.status_code, 200, response.text)
+        restored = response.json()['insumos'][0]
+        self.assertEqual((restored['quantidade'], restored['quantidadeEmbalagem'], restored['precoEmbalagem']), (1, 1, 8))
+
+    def test_reversal_never_leaves_negative_stock(self):
+        item = self.package()
+        self.order(self.recipe(item['id'])['id'])
+        entry = self.client.get('/api/catalogo').json()['entradas'][0]
+        self.assertEqual(self.client.delete(f"/api/entradas/{entry['id']}").status_code, 409)
+        self.assertEqual(self.client.get('/api/catalogo').json()['insumos'][0]['quantidade'], 70)
 
 
 if __name__ == '__main__':
