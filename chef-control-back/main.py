@@ -21,5 +21,5 @@ app = FastAPI(
 def read_root():
     return {"mensagem": "API do ChefControl está online e funcionando!"}
 
-app.add_middleware(CORSMiddleware, allow_origins=os.getenv('CORS_ORIGINS', 'http://localhost:5173,http://127.0.0.1:5173').split(','), allow_methods=['GET', 'POST', 'PUT', 'PATCH'], allow_headers=['Content-Type'])
+app.add_middleware(CORSMiddleware, allow_origins=os.getenv('CORS_ORIGINS', 'http://localhost:5173,http://127.0.0.1:5173').split(','), allow_methods=['GET', 'POST', 'PUT', 'PATCH', 'DELETE'], allow_headers=['Content-Type'])
 app.include_router(router)

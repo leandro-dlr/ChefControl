@@ -85,7 +85,7 @@ test('receita usa gramas de um estoque em kg e reabre sem perder a quantidade', 
   await dialog.getByLabel('Quantidade usada').fill('30');
   await expect(dialog.getByText('Custo desta porção:')).toContainText(/R\$\s*0,24/);
   await dialog.getByLabel('Unidade', { exact: true }).selectOption('kg');
-  await expect(dialog.getByLabel('Quantidade usada')).toHaveValue('0.03');
+  await expect(dialog.getByLabel('Quantidade usada')).toHaveValue('0,03');
   await dialog.getByLabel('Unidade', { exact: true }).selectOption('g');
   await expect(dialog.getByLabel('Quantidade usada')).toHaveValue('30');
   await dialog.getByRole('button', { name: 'Adicionar Receita', exact: true }).click();
@@ -131,7 +131,7 @@ test('troca de medida preserva o tamanho da embalagem e trata valores inválidos
   await expect(dialog.getByRole('alert')).toContainText('Informe uma quantidade válida.');
   await dialog.getByLabel('Conteúdo por embalagem').fill('100');
   await dialog.getByLabel('Unidade de medida').selectOption('kg');
-  await expect(dialog.getByLabel('Conteúdo por embalagem')).toHaveValue('0.1');
+  await expect(dialog.getByLabel('Conteúdo por embalagem')).toHaveValue('0,1');
   await dialog.getByLabel('Quantidade recebida').fill('1');
   await expect(dialog.getByText('Estoque após entrada:')).toContainText('0,2 kg');
 });

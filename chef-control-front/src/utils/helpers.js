@@ -5,6 +5,8 @@ export const formatCurrency = (value) => {
   return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
 };
 
+export const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
+
 export const formatDate = (dateString) => {
     const [year, month, day] = dateString.split('-');
     return `${day}/${month}/${year}`;

@@ -1,5 +1,5 @@
 import BoxIcon from '../components/ui/BoxIcon';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { CakeSlice, Check, CreditCard, User, Truck } from 'lucide-react';
 import { formatCurrency, formatDate } from '../utils/helpers';
 import { emptyOrderDraft, getOrderTotals, restoreOrderDraft, NEW_ORDER_DRAFT_KEY } from '../utils/newOrder';
@@ -8,6 +8,9 @@ import { checkOrderStock } from '../utils/inventory';
 import { formatQuantity } from '../utils/units';
 import { AnimatePresence } from 'motion/react';
 import { MotionItem, Reveal } from '../components/ui/Motion';
+import DecimalInput from '../components/ui/DecimalInput';
+import { isValidPhone, PHONE_ERROR } from '../utils/validators';
+import { plural } from '../utils/helpers';
 
 const normalize = value => value.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 
@@ -33,16 +36,28 @@ export default function NovoPedido({ produtos, insumos, pedidos, onSave, onCance
     setDraft(prev => ({ ...prev, quantidades: { ...prev.quantidades, [id]: Math.min(999, Math.max(0, value)) } }));
     setError('');
   };
+  // Salva sozinho para que trocar de tela não apague o que foi preenchido.
+  useEffect(() => {
+    try {
+      const value = JSON.stringify(draft);
+      if (value === JSON.stringify(emptyOrderDraft())) localStorage.removeItem(NEW_ORDER_DRAFT_KEY);
+      else localStorage.setItem(NEW_ORDER_DRAFT_KEY, value);
+    } catch { /* O botão de rascunho informa a falha. */ }
+  }, [draft]);
   const saveDraft = () => {
-    try { localStorage.setItem(NEW_ORDER_DRAFT_KEY, JSON.stringify(draft)); showToast('Rascunho salvo neste navegador.'); }
-    catch { setError('Não foi possível salvar o rascunho neste navegador.'); }
+    try { localStorage.setItem(NEW_ORDER_DRAFT_KEY, JSON.stringify(draft)); showToast('Rascunho salvo neste computador.'); }
+    catch { setError('Não foi possível salvar o rascunho neste computador.'); }
   };
+  const discardDraft = () => { setDraft(emptyOrderDraft()); setError(''); showToast('Rascunho descartado.'); };
+  const [today] = useState(() => { const now = new Date(); return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10); });
   const submit = async event => {
     event.preventDefault();
     if (submitting.current) return;
     if (!draft.cliente.trim()) { setError('Informe o nome do cliente.'); clientInput.current?.focus(); return; }
     if (!totals.items.length) { setError('Adicione pelo menos um doce ao pedido.'); productsSection.current?.scrollIntoView({ block: 'center', behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' }); return; }
     if (!draft.entrega || !Number.isFinite(new Date(draft.entrega).getTime())) { setError('Informe uma data e um horário válidos.'); return; }
+    if (draft.entrega.slice(0, 10) < today) { setError('A data de retirada não pode estar no passado.'); return; }
+    if (!isValidPhone(draft.telefone)) { setError(PHONE_ERROR); return; }
     if (totals.discount > totals.subtotal + totals.fee) { setError('O desconto não pode superar o valor do pedido.'); return; }
     submitting.current = true;
     setPending(true);
@@ -61,7 +76,7 @@ export default function NovoPedido({ produtos, insumos, pedidos, onSave, onCance
     { title: 'Cliente & Contato', icon: <User size={20} aria-hidden="true" />, complete: !!draft.cliente.trim() },
     { title: 'Doces & Quantidade', icon: <CakeSlice size={20} aria-hidden="true" />, complete: totals.items.length > 0 },
     { title: 'Entrega & Horário', icon: <Truck size={20} aria-hidden="true" />, complete: !!draft.entrega },
-    { title: 'Pagamento', icon: <CreditCard size={20} aria-hidden="true" />, complete: !!draft.pagamento }
+    { title: 'Pagamento', icon: <CreditCard size={20} aria-hidden="true" />, complete: !!draft.cliente.trim() && totals.items.length > 0 && !!draft.entrega }
   ];
   const activeStep = steps.findIndex(step => !step.complete);
   return (
@@ -81,8 +96,8 @@ export default function NovoPedido({ produtos, insumos, pedidos, onSave, onCance
             <div className="order-section-title"><h3 className="text-xl font-bold">Dados do Cliente & Entrega</h3><button type="button" className="order-button bg-[#FFFDF5] px-3 py-1.5 text-xs" onClick={() => { update('cliente', ''); update('telefone', ''); clientInput.current?.focus(); }}>Novo Cliente</button></div>
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div><label htmlFor="order-client">Cliente *</label><input ref={clientInput} id="order-client" className="order-field" list="order-clients" required maxLength={120} placeholder="Selecione ou digite o nome" value={draft.cliente} onChange={e => update('cliente', e.target.value)} /><datalist id="order-clients">{clients.map(name => <option key={name} value={name} />)}</datalist></div>
-              <div><label htmlFor="order-delivery">Data e Hora da Retirada *</label><input id="order-delivery" type="datetime-local" className="order-field" required value={draft.entrega} onChange={e => update('entrega', e.target.value)} /></div>
-              <div><label htmlFor="order-phone">Telefone de Contato</label><input id="order-phone" type="tel" autoComplete="tel" className="order-field" maxLength={30} placeholder="(11) 98765-4321" value={draft.telefone} onChange={e => update('telefone', e.target.value)} /></div>
+              <div><label htmlFor="order-delivery">Data e Hora da Retirada *</label><input id="order-delivery" type="datetime-local" min={`${today}T00:00`} className="order-field" required value={draft.entrega} onChange={e => update('entrega', e.target.value)} /></div>
+              <div><label htmlFor="order-phone">Telefone de Contato</label><input id="order-phone" type="tel" autoComplete="tel" className="order-field" maxLength={30} placeholder="(85) 98765-4321" value={draft.telefone} onChange={e => update('telefone', e.target.value)} /></div>
             </div>
           </section>
           <section ref={productsSection} className="order-panel p-5 sm:p-6 space-y-5">
@@ -98,14 +113,14 @@ export default function NovoPedido({ produtos, insumos, pedidos, onSave, onCance
           </section>
         </div>
         <aside className="xl:col-span-4 order-panel p-5 sm:p-6 space-y-5 xl:sticky xl:top-0">
-          <div className="order-section-title"><h3 className="text-xl font-bold">Comanda do Pedido</h3><span className="order-outline bg-[#FFF4D0] rounded-full px-2.5 py-1 text-xs font-bold">{totals.count} itens</span></div>
+          <div className="order-section-title"><h3 className="text-xl font-bold">Comanda do Pedido</h3><span className="order-outline bg-[#FFF4D0] rounded-full px-2.5 py-1 text-xs font-bold">{plural(totals.count, 'item', 'itens')}</span></div>
           <div className="space-y-3 border-b-2 border-dashed border-gray-200 pb-4">{totals.items.map(item => <div key={item.id} className="flex justify-between gap-3 text-xs font-bold"><span>{item.quantidade}x {item.nome}</span><span className="order-heading whitespace-nowrap">{formatCurrency(item.subtotal)}</span></div>)}{!totals.items.length && <p className="text-xs text-gray-500">Seus doces aparecerão aqui.</p>}</div>
           <p className="flex justify-between gap-2 text-sm font-semibold"><span>Subtotal dos Doces:</span><span className="order-heading font-bold">{formatCurrency(totals.subtotal)}</span></p>
-          <div><label htmlFor="order-fee">Taxa de Embalagem & Entrega (R$)</label><input id="order-fee" type="number" min="0" max="100000" step="0.01" required className="order-field" value={draft.taxa} onChange={e => update('taxa', e.target.value)} /></div>
-          <div><label htmlFor="order-discount">Desconto (R$)</label><input id="order-discount" type="number" min="0" max="100000" step="0.01" required className="order-field" value={draft.desconto} onChange={e => update('desconto', e.target.value)} /></div>
+          <div><label htmlFor="order-fee">Taxa de Embalagem & Entrega (R$)</label><DecimalInput id="order-fee" min="0" max="100000" required className="order-field" value={draft.taxa} onValueChange={value => update('taxa', value)} /></div>
+          <div><label htmlFor="order-discount">Desconto (R$)</label><DecimalInput id="order-discount" min="0" max="100000" required className="order-field" value={draft.desconto} onValueChange={value => update('desconto', value)} /></div>
           <div className="order-outline order-shadow bg-[#FFFDF5] p-4 rounded-2xl"><span className="block text-xs uppercase font-bold text-gray-500">Total Previsto da Encomenda</span><p className="order-heading text-4xl font-bold text-[#C73F0C] mt-1 break-words">{formatCurrency(totals.total)}</p></div>
           <div><label htmlFor="order-payment">Forma de Pagamento</label><select id="order-payment" className="order-field" value={draft.pagamento} onChange={e => update('pagamento', e.target.value)}><option value="pix">Pix</option><option value="dinheiro">Dinheiro</option><option value="cartao">Cartão</option><option value="transferencia">Transferência</option></select></div>
-          <div><label htmlFor="order-deposit">Sinal Previsto (%)</label><input id="order-deposit" type="number" min="0" max="100" required className="order-field" value={draft.sinal} onChange={e => update('sinal', e.target.value)} /><p className="text-xs text-gray-600 mt-2">Sinal: <strong>{formatCurrency(totals.deposit)}</strong></p></div>
+          <div><label htmlFor="order-deposit">Sinal Previsto (%)</label><DecimalInput id="order-deposit" min="0" max="100" required className="order-field" value={draft.sinal} onValueChange={value => update('sinal', value)} /><p className="text-xs text-gray-600 mt-2">Sinal: <strong>{formatCurrency(totals.deposit)}</strong></p></div>
           <div className="order-outline bg-[#FFFDF5] rounded-2xl p-3 flex gap-3"><CakeSlice size={24} className="shrink-0" aria-hidden="true" /><div><p className="order-heading font-bold text-sm">Produção Artesanal</p><p className="text-xs text-gray-600">As personalizações ficam registradas no pedido.</p></div></div>
         </aside>
       </div>
@@ -117,8 +132,8 @@ export default function NovoPedido({ produtos, insumos, pedidos, onSave, onCance
       </Reveal>
       <Reveal open={!!error} as="p" role="alert" className="order-outline rounded-2xl p-4 bg-red-50 text-red-800 font-bold text-sm">{error}</Reveal>
       <footer className="order-actions flex flex-wrap items-center justify-between gap-4">
-        <div className="text-sm"><p className="order-heading font-bold"><BoxIcon size={22} /> {draft.cliente.trim() || 'Selecione o cliente'} • {totals.count} itens selecionados</p><p className="text-xs text-gray-600 mt-1">{draft.entrega ? `Retirada: ${formatDate(draft.entrega.slice(0, 10))} às ${draft.entrega.slice(11, 16)}` : 'Defina a data e o horário da retirada'}</p></div>
-        <div className="flex flex-wrap gap-3"><button type="button" onClick={saveDraft} className="order-button bg-[#FFFDF5] px-4 py-3 text-sm">Salvar como Rascunho</button><button type="submit" disabled={pending} className="order-button bg-[#FF5E1E] hover:bg-[#E0480C] text-white px-5 py-3 font-bold">{pending ? 'Finalizando…' : 'Finalizar Pedido'} <span className="inline-block text-xs bg-white/20 rounded-lg px-2 py-0.5">{formatCurrency(totals.total)}</span></button></div>
+        <div className="text-sm"><p className="order-heading font-bold"><BoxIcon size={22} /> {draft.cliente.trim() || 'Selecione o cliente'} • {plural(totals.count, 'item selecionado', 'itens selecionados')}</p><p className="text-xs text-gray-600 mt-1">{draft.entrega ? `Retirada: ${formatDate(draft.entrega.slice(0, 10))} às ${draft.entrega.slice(11, 16)}` : 'Defina a data e o horário da retirada'}</p></div>
+        <div className="flex flex-wrap gap-3"><button type="button" onClick={discardDraft} className="order-button bg-white px-4 py-3 text-sm">Descartar Rascunho</button><button type="button" onClick={saveDraft} className="order-button bg-[#FFFDF5] px-4 py-3 text-sm">Salvar como Rascunho</button><button type="submit" disabled={pending} className="order-button bg-[#FF5E1E] hover:bg-[#E0480C] text-white px-5 py-3 font-bold">{pending ? 'Finalizando…' : 'Finalizar Pedido'} <span className="inline-block text-xs bg-white/20 rounded-lg px-2 py-0.5">{formatCurrency(totals.total)}</span></button></div>
       </footer>
     </form>
   );

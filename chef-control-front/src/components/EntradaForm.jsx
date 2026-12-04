@@ -3,6 +3,7 @@ import { useRef, useState } from 'react';
 import { formatCurrency } from '../utils/helpers';
 import { compatibleUnits, convertQuantity, formatQuantity, formatUnitCost, measurementUnits, stockEntryDetails, stockUnit } from '../utils/units';
 import { Reveal } from './ui/Motion';
+import DecimalInput from './ui/DecimalInput';
 
 const fieldClass = 'w-full border-2 border-ink rounded-xl bg-white p-3 text-sm';
 const packageFields = item => ({
@@ -49,15 +50,15 @@ export default function EntradaForm({ insumos, selectedId, onSave, onCancel }) {
     }} className={fieldClass}>{insumos.map(i => <option key={i.id} value={i.id}>{i.nome}</option>)}<option value="novo">+ Cadastrar novo insumo</option></select></div>
     <Reveal as="fieldset" open={form.insumoId === 'novo'} className="grid sm:grid-cols-2 gap-4">
       <div><label htmlFor="entry-name" className="block text-sm font-bold mb-2">Nome do insumo *</label><input id="entry-name" required maxLength={120} placeholder="Ex.: Farinha de trigo" value={form.nome} onChange={e => update('nome', e.target.value)} className={fieldClass} /></div>
-      <div><label htmlFor="entry-alert" className="block text-sm font-bold mb-2">Alerta mínimo ({form.unidade}) *</label><input id="entry-alert" type="number" required min="0" step="0.000001" value={form.alertaBaixo} onChange={e => update('alertaBaixo', e.target.value)} className={fieldClass} /></div>
+      <div><label htmlFor="entry-alert" className="block text-sm font-bold mb-2">Alerta mínimo ({form.unidade}) *</label><DecimalInput id="entry-alert" required min="0" decimals={6} value={form.alertaBaixo} onValueChange={value => update('alertaBaixo', value)} className={fieldClass} /></div>
     </Reveal>
     <section className="space-y-4 rounded-xl border-2 border-ink bg-surface p-4">
       <div><h3 className="font-bold text-sm">Dados de cada embalagem</h3><p className="text-xs text-ink/70 mt-1">Exemplo: pacote com 100 g de farinha, comprado por R$ 10,00. Na receita, 30 g custarão R$ 3,00.</p></div>
       <div className="grid sm:grid-cols-2 gap-4">
-        <div><label htmlFor="entry-package-size" className="block text-sm font-bold mb-2">Conteúdo por embalagem *</label><input id="entry-package-size" type="number" required min="0.000001" max="1000000000" step="0.000001" placeholder="Ex.: 100" value={form.quantidadeEmbalagem} onChange={e => update('quantidadeEmbalagem', e.target.value)} className={fieldClass} /></div>
+        <div><label htmlFor="entry-package-size" className="block text-sm font-bold mb-2">Conteúdo por embalagem *</label><DecimalInput id="entry-package-size" required min="0.000001" max="1000000000" decimals={6} placeholder="Ex.: 100" value={form.quantidadeEmbalagem} onValueChange={value => update('quantidadeEmbalagem', value)} className={fieldClass} /></div>
         <div><label htmlFor="entry-unit" className="block text-sm font-bold mb-2">Unidade de medida</label><select id="entry-unit" value={form.unidade} onChange={e => changeUnit(e.target.value)} className={fieldClass}>{units.map(unit => <option key={unit.value} value={unit.value}>{unit.label}</option>)}</select></div>
-        <div><label htmlFor="entry-price" className="block text-sm font-bold mb-2">Preço por embalagem (R$) *</label><input id="entry-price" type="number" required min="0" max="1000000" step="0.01" value={form.precoEmbalagem} onChange={e => update('precoEmbalagem', e.target.value)} className={fieldClass} /></div>
-        <div><label htmlFor="entry-quantity" className="block text-sm font-bold mb-2">Quantidade recebida (embalagens) *</label><input id="entry-quantity" type="number" required min="1" max="1000000" step="1" value={form.quantidade} onChange={e => update('quantidade', e.target.value)} className={fieldClass} /></div>
+        <div><label htmlFor="entry-price" className="block text-sm font-bold mb-2">Preço por embalagem (R$) *</label><DecimalInput id="entry-price" required min="0" max="1000000" placeholder="Ex.: 10,50" value={form.precoEmbalagem} onValueChange={value => update('precoEmbalagem', value)} className={fieldClass} /></div>
+        <div><label htmlFor="entry-quantity" className="block text-sm font-bold mb-2">Quantidade recebida (embalagens) *</label><DecimalInput id="entry-quantity" required min="1" max="1000000" decimals={0} value={form.quantidade} onValueChange={value => update('quantidade', value)} className={fieldClass} /></div>
       </div>
     </section>
     <Reveal as="fieldset" open={!!legacyUnitChange} className="space-y-3 rounded-xl border-2 border-ink bg-surface p-4">

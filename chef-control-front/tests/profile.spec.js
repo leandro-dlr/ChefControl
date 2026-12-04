@@ -40,7 +40,7 @@ test('primeiro uso preserva as respostas entre etapas e após recarregar', async
   await page.getByLabel('Cargo na Operação').selectOption('Confeiteiro Sênior de Produção');
   await page.getByRole('button', { name: 'Continuar', exact: true }).click();
   await page.getByLabel('Nome da Confeitaria / Ateliê').fill('Ateliê da Renata');
-  await page.getByLabel('CNPJ', { exact: true }).fill('12.345.678/0001-90');
+  await page.getByLabel('CNPJ', { exact: true }).fill('12.345.678/0001-95');
   await page.getByLabel('Endereço', { exact: true }).fill('Rua das Flores, 100');
   await page.getByRole('button', { name: 'Voltar', exact: true }).click();
   await expect(page.getByLabel('Nome de Exibição na Cozinha')).toHaveValue('Rê');
@@ -50,7 +50,7 @@ test('primeiro uso preserva as respostas entre etapas e após recarregar', async
   await page.getByRole('button', { name: 'Concluir configuração' }).click();
   await expect(page.getByRole('heading', { name: 'Olá, Rê!' })).toBeVisible();
   const stored = await page.evaluate(key => JSON.parse(localStorage.getItem(key)), PROFILE_KEY);
-  expect(stored).toMatchObject({ version: 1, name: 'Renata Oliveira', displayName: 'Rê', business: 'Ateliê da Renata', document: '12.345.678/0001-90', address: 'Rua das Flores, 100' });
+  expect(stored).toMatchObject({ version: 1, name: 'Renata Oliveira', displayName: 'Rê', business: 'Ateliê da Renata', document: '12.345.678/0001-95', address: 'Rua das Flores, 100' });
   await page.reload();
   await expect(page.getByRole('heading', { name: 'Olá, Rê!' })).toBeVisible();
   await expect(page.getByRole('form', { name: 'Configuração inicial' })).toHaveCount(0);

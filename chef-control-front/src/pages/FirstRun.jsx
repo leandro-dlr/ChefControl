@@ -58,7 +58,7 @@ export default function FirstRun({ onComplete }) {
           <button type="submit" className="pop-button bg-banana rounded-xl px-5 py-3 text-sm inline-flex items-center justify-center gap-2 ml-auto">{step === 0 ? 'Continuar' : 'Concluir configuração'}<ArrowRight size={16} aria-hidden="true" /></button>
         </div>
       </form>
-      <p className="text-xs text-ink/60 mt-5 flex items-center justify-center gap-2"><HardDrive size={14} aria-hidden="true" />Dados salvos localmente neste navegador.</p>
+      <p className="text-xs text-ink/60 mt-5 flex items-center justify-center gap-2"><HardDrive size={14} aria-hidden="true" />Dados salvos localmente neste computador.</p>
     </main>
   </div>;
 }
